@@ -1,0 +1,27 @@
+{
+  "name": "com.webui.bridge",
+  "version": "1.0.0",
+  "displayName": "WebUI Bridge",
+  "description": "HTML, CSS, and JavaScript runtime environment for Unity using UI Toolkit and C# bridge.",
+  "unity": "6000.0",
+  "documentationUrl": "https://github.com/unity/webui-bridge",
+  "licensesUrl": "https://opensource.org/licenses/BSD-2-Clause",
+  "dependencies": {
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.inputsystem": "1.11.2"
+  },
+  "keywords": [
+    "ui",
+    "web",
+    "html",
+    "css",
+    "javascript",
+    "js",
+    "ui-toolkit",
+    "runtime"
+  ],
+  "author": {
+    "name": "WebUI Bridge Engineering Team"
+  }
+}

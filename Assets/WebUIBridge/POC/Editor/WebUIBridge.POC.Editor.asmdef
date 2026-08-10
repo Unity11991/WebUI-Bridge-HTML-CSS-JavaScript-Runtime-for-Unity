@@ -1,0 +1,20 @@
+{
+    "name": "WebUIBridge.POC.Editor",
+    "rootNamespace": "WebUIBridge.POC.Editor",
+    "references": [
+        "UnityEngine.UIElements",
+        "UnityEditor.UIElements",
+        "WebUIBridge.POC"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

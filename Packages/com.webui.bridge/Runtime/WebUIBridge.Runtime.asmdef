@@ -1,0 +1,20 @@
+{
+    "name": "WebUIBridge.Runtime",
+    "rootNamespace": "WebUIBridge.Runtime",
+    "references": [
+        "UnityEngine.UIElements",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Jint.dll",
+        "Esprima.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

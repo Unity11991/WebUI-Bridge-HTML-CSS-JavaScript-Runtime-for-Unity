@@ -1,0 +1,20 @@
+{
+    "name": "WebUIBridge.Editor",
+    "rootNamespace": "WebUIBridge.Editor",
+    "references": [
+        "UnityEngine.UIElements",
+        "UnityEditor.UIElements",
+        "WebUIBridge.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
