@@ -45,18 +45,28 @@ namespace WebUIBridge.Runtime.Fonts
                 cleanName = aliasName;
             }
 
-            try
+            string[] osFonts = Font.GetOSInstalledFontNames();
+            if (osFonts != null)
             {
-                Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
-                if (osFont != null && osFont.fontNames != null && osFont.fontNames.Length > 0)
+                foreach (var f in osFonts)
                 {
-                    _fontCache[cleanName] = osFont;
-                    return osFont;
+                    if (f.Equals(cleanName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
+                            if (osFont != null)
+                            {
+                                _fontCache[cleanName] = osFont;
+                                return osFont;
+                            }
+                        }
+                        catch { }
+                    }
                 }
             }
-            catch { }
 
-            return GetDefaultBuiltinFont();
+            return null;
         }
 
         public static Font? GetFontOrDownload(string fontFamilyName, Action<Font?>? onFontLoaded = null)
