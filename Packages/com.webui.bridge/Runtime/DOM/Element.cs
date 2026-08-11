@@ -31,6 +31,8 @@ namespace WebUIBridge.Runtime.DOM
             if (BoundVisualElement is UnityEngine.UIElements.Label label) label.text = newText;
             else if (BoundVisualElement is UnityEngine.UIElements.Button btn) btn.text = newText;
             else if (BoundVisualElement is UnityEngine.UIElements.TextField textField) textField.value = newText;
+            else if (BoundVisualElement is UnityEngine.UIElements.DropdownField dropdown) dropdown.value = newText;
+            else if (BoundVisualElement is UnityEngine.UIElements.Slider slider && float.TryParse(newText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sVal)) slider.value = sVal;
             else if (BoundVisualElement is UnityEngine.UIElements.TextElement te) te.text = newText;
             else if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
             {

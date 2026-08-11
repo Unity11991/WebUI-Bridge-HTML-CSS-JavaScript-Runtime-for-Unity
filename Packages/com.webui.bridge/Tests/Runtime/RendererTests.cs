@@ -41,5 +41,36 @@ namespace WebUIBridge.Tests
             Assert.That(btnVe, Is.InstanceOf<Button>());
             Assert.That(((Button)btnVe).text, Is.EqualTo("Save Settings"));
         }
+
+        [Test]
+        public void WebUIRenderer_ParsesHeadStyles_AndAppliesBodyBackgroundColor()
+        {
+            string html = @"
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <style>
+                        body { background-color: rgb(42, 116, 126); }
+                    </style>
+                </head>
+                <body>
+                    <h1>Title</h1>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+
+            Assert.That(rootVe, Is.Not.Null);
+            VisualElement bodyVe = renderer.NodeToVeMap[doc.Body];
+            Assert.That(bodyVe, Is.Not.Null);
+
+            UnityEngine.Color expectedColor = new UnityEngine.Color(42f / 255f, 116f / 255f, 126f / 255f, 1f);
+            Assert.That(bodyVe.style.backgroundColor.value.r, Is.EqualTo(expectedColor.r).Within(0.01f));
+            Assert.That(bodyVe.style.backgroundColor.value.g, Is.EqualTo(expectedColor.g).Within(0.01f));
+            Assert.That(bodyVe.style.backgroundColor.value.b, Is.EqualTo(expectedColor.b).Within(0.01f));
+        }
     }
 }

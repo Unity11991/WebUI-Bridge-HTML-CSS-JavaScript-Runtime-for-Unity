@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine.UIElements;
 using WebUIBridge.Runtime.DOM;
 
@@ -205,6 +206,7 @@ namespace WebUIBridge.Runtime.Events
                     {
                         var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = node };
                         DispatchEvent(evt);
+                        if (!evt.DefaultPrevented && elem != null) HandleButtonFormAction(elem);
                     };
                 }
                 else
@@ -213,6 +215,7 @@ namespace WebUIBridge.Runtime.Events
                     {
                         var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = node };
                         DispatchEvent(evt);
+                        if (!evt.DefaultPrevented && elem != null) HandleButtonFormAction(elem);
                     });
                 }
 
@@ -245,6 +248,221 @@ namespace WebUIBridge.Runtime.Events
         public void Dispose()
         {
             _listeners.Clear();
+        }
+
+        public void HandleButtonClick(Element elem)
+        {
+            if (elem == null) return;
+            var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = elem };
+            DispatchEvent(evt);
+            if (!evt.DefaultPrevented)
+            {
+                HandleButtonFormAction(elem);
+            }
+        }
+
+        public void HandleButtonFormAction(Element elem)
+        {
+            if (elem == null) return;
+            string tag = elem.TagName.ToLowerInvariant();
+            if (tag != "button" && tag != "input") return;
+
+            string rawType = elem.GetAttribute("type")?.ToLowerInvariant() ?? string.Empty;
+            string btnType;
+            if (tag == "button")
+            {
+                if (rawType == "button" || rawType == "submit" || rawType == "reset")
+                {
+                    btnType = rawType;
+                }
+                else
+                {
+                    btnType = "submit"; // HTML standard default for <button>
+                }
+            }
+            else
+            {
+                btnType = rawType;
+            }
+
+            if (btnType == "button")
+            {
+                // type="button": Normal clickable button (does nothing by default)
+                return;
+            }
+
+            if (btnType == "submit")
+            {
+                Element? parentForm = FindParentForm(elem);
+                if (parentForm != null)
+                {
+                    var submitEvt = new DOMEvent("submit", bubbles: true, cancelable: true) { Target = parentForm };
+                    DispatchEvent(submitEvt);
+                    if (!submitEvt.DefaultPrevented)
+                    {
+                        SubmitFormAction(parentForm, elem);
+                    }
+                }
+            }
+            else if (btnType == "reset")
+            {
+                Element? parentForm = FindParentForm(elem);
+                if (parentForm != null)
+                {
+                    var resetEvt = new DOMEvent("reset", bubbles: true, cancelable: true) { Target = parentForm };
+                    DispatchEvent(resetEvt);
+                    if (!resetEvt.DefaultPrevented)
+                    {
+                        ResetFormInputs(parentForm);
+                    }
+                }
+            }
+        }
+
+        public static event Action<Element, string, string, string, Dictionary<string, string>>? OnFormSubmittedAction;
+
+        private void SubmitFormAction(Element formElem, Element submitBtn)
+        {
+            bool noValidate = formElem.HasAttribute("novalidate") || submitBtn.HasAttribute("formnovalidate");
+            string action = submitBtn.GetAttribute("formaction") ?? formElem.GetAttribute("action") ?? string.Empty;
+            string method = (submitBtn.GetAttribute("formmethod") ?? formElem.GetAttribute("method") ?? "GET").ToUpperInvariant();
+            string target = submitBtn.GetAttribute("formtarget") ?? formElem.GetAttribute("target") ?? "_self";
+
+            var formData = new Dictionary<string, string>();
+            var controls = formElem.QuerySelectorAll("input, select, textarea, unity-dropdown, unity-slider");
+
+            // Form Validation Pass
+            if (!noValidate)
+            {
+                foreach (var control in controls)
+                {
+                    if (control.HasAttribute("disabled")) continue;
+                    if (control.HasAttribute("required"))
+                    {
+                        string tag = control.TagName.ToLowerInvariant();
+                        string inputType = control.GetAttribute("type")?.ToLowerInvariant() ?? "";
+                        bool isEmpty = false;
+
+                        if (tag == "input" && (inputType == "checkbox" || inputType == "radio"))
+                        {
+                            isEmpty = !control.HasAttribute("checked");
+                        }
+                        else
+                        {
+                            string val = control.GetAttribute("value") ?? control.TextContent ?? string.Empty;
+                            isEmpty = string.IsNullOrWhiteSpace(val);
+                        }
+
+                        if (isEmpty)
+                        {
+                            var invalidEvt = new DOMEvent("invalid", bubbles: false, cancelable: true) { Target = control };
+                            DispatchEvent(invalidEvt);
+                            UnityEngine.Debug.LogWarning($"[WebUI Form Validation] Submission blocked. Required field '{control.GetAttribute("name") ?? control.Id}' is empty.");
+                            return;
+                        }
+                    }
+                }
+            }
+
+            foreach (var control in controls)
+            {
+                if (control.HasAttribute("disabled")) continue;
+
+                string name = control.GetAttribute("name");
+                if (string.IsNullOrEmpty(name)) continue;
+
+                string tag = control.TagName.ToLowerInvariant();
+                string inputType = control.GetAttribute("type")?.ToLowerInvariant() ?? "";
+
+                if (tag == "input" && (inputType == "checkbox" || inputType == "radio"))
+                {
+                    if (!control.HasAttribute("checked")) continue;
+                    string val = control.GetAttribute("value") ?? "on";
+                    formData[name] = val;
+                }
+                else
+                {
+                    string val = control.GetAttribute("value") ?? control.TextContent ?? string.Empty;
+                    formData[name] = val;
+                }
+            }
+
+            string queryString = string.Join("&", formData.Select(kvp => $"{Uri.EscapeDataString(kvp.Key)}={Uri.EscapeDataString(kvp.Value)}"));
+            string fullUrl = action;
+
+            if (method == "GET" && !string.IsNullOrEmpty(queryString))
+            {
+                fullUrl = string.IsNullOrEmpty(action)
+                    ? "?" + queryString
+                    : (action.Contains("?") ? $"{action}&{queryString}" : $"{action}?{queryString}");
+            }
+
+            formElem.SetAttribute("data-last-submitted-url", fullUrl);
+            UnityEngine.Debug.Log($"[WebUI Form Action] Submitting form to ({method}) {fullUrl} [target={target}] with {formData.Count} fields.");
+
+            if (target.Equals("_blank", StringComparison.OrdinalIgnoreCase) || fullUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || fullUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                if (fullUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || fullUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    UnityEngine.Application.OpenURL(fullUrl);
+                }
+            }
+
+            OnFormSubmittedAction?.Invoke(formElem, fullUrl, method, target, formData);
+        }
+
+        private static Element? FindParentForm(Element elem)
+        {
+            Element? cur = elem.ParentElement;
+            while (cur != null)
+            {
+                if (cur.TagName.Equals("form", StringComparison.OrdinalIgnoreCase))
+                {
+                    return cur;
+                }
+                cur = cur.ParentElement;
+            }
+            return null;
+        }
+
+        private void ResetFormInputs(Element formElem)
+        {
+            var inputs = formElem.QuerySelectorAll("input, textarea, select, unity-dropdown, unity-slider");
+            foreach (var input in inputs)
+            {
+                string tag = input.TagName.ToLowerInvariant();
+                string inputType = input.GetAttribute("type")?.ToLowerInvariant() ?? "";
+
+                if (tag == "input" && inputType == "checkbox")
+                {
+                    string defCheckedStr = input.GetAttribute("data-default-checked") ?? (input.HasAttribute("checked") ? "true" : "false");
+                    bool defChecked = defCheckedStr.Equals("true", StringComparison.OrdinalIgnoreCase) || defCheckedStr.Equals("checked", StringComparison.OrdinalIgnoreCase);
+
+                    if (defChecked) input.SetAttribute("checked", "true");
+                    else input.RemoveAttribute("checked");
+
+                    if (input.BoundVisualElement is Toggle toggle)
+                    {
+                        toggle.value = defChecked;
+                    }
+                }
+                else if (tag == "input" && inputType == "range")
+                {
+                    string defaultValue = input.GetAttribute("data-default-value") ?? input.GetAttribute("value") ?? "0";
+                    input.SetAttribute("value", defaultValue);
+                    if (input.BoundVisualElement is Slider slider && float.TryParse(defaultValue, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float val))
+                    {
+                        slider.value = val;
+                    }
+                }
+                else
+                {
+                    string defaultValue = input.GetAttribute("data-default-value") ?? input.GetAttribute("value") ?? "";
+                    input.SetAttribute("value", defaultValue);
+                    input.TextContent = defaultValue;
+                    input.UpdateBoundVisualElementText(defaultValue);
+                }
+            }
         }
     }
 }

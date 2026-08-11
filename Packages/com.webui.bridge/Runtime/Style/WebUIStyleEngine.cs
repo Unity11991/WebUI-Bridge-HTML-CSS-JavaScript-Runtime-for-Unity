@@ -82,6 +82,31 @@ namespace WebUIBridge.Runtime.Style
             if (!(domElement is Element element)) return new CSSStyleDeclaration();
 
             var computed = new CSSStyleDeclaration();
+
+            // Inherit inheritable CSS properties from parent element
+            if (element.ParentElement != null)
+            {
+                var parentStyle = ResolveComputedStyle(element.ParentElement) as CSSStyleDeclaration;
+                if (parentStyle != null)
+                {
+                    string[] inheritableProperties = new[] { "color", "font-family", "font-size", "font-weight", "text-align", "line-height", "list-style-type", "visibility" };
+                    foreach (var prop in inheritableProperties)
+                    {
+                        string parentVal = parentStyle.GetPropertyValue(prop);
+                        if (!string.IsNullOrEmpty(parentVal))
+                        {
+                            computed.SetProperty(prop, parentVal);
+                        }
+                    }
+                }
+            }
+
+            // Default body text color to black if not specified
+            if (element.TagName.Equals("body", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(computed.GetPropertyValue("color")))
+            {
+                computed.SetProperty("color", "black");
+            }
+
             var matchingRules = new List<CSSRule>();
 
             foreach (var rule in _rules)

@@ -42,13 +42,25 @@ namespace WebUIBridge.Runtime.Layout
         private static void ApplySingleProperty(string prop, string val, VisualElement ve)
         {
             IStyle s = ve.style;
+            if (string.IsNullOrWhiteSpace(prop)) return;
+            prop = prop.ToLowerInvariant().Trim();
+            val = val?.Trim() ?? "";
+
+            if (prop.StartsWith("-webkit-")) prop = prop.Substring(8);
+            else if (prop.StartsWith("-ms-")) prop = prop.Substring(4);
+            else if (prop.StartsWith("-moz-")) prop = prop.Substring(5);
 
             switch (prop)
             {
                 // Display & Layout
                 case "display":
                     if (val == "none") s.display = DisplayStyle.None;
-                    else if (val == "flex" || val == "block" || val == "inline-block") s.display = DisplayStyle.Flex;
+                    else if (val == "flex" || val == "inline-flex")
+                    {
+                        s.display = DisplayStyle.Flex;
+                        s.flexDirection = FlexDirection.Row;
+                    }
+                    else if (val == "block" || val == "inline-block") s.display = DisplayStyle.Flex;
                     else if (val == "grid" || val == "inline-grid")
                     {
                         s.display = DisplayStyle.Flex;
@@ -97,7 +109,22 @@ namespace WebUIBridge.Runtime.Layout
                     else if (val == "stretch") s.alignSelf = Align.Stretch;
                     break;
 
-                // Flex Grow / Shrink
+                // Flex Shorthand & Grow / Shrink / Basis
+                case "flex":
+                    if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float fVal))
+                    {
+                        s.flexGrow = fVal;
+                        s.flexShrink = 1f;
+                    }
+                    else
+                    {
+                        ParseFlexShorthand(val, out float fGrow, out float fShrink, out Length fBasis, out bool hasB);
+                        s.flexGrow = fGrow;
+                        s.flexShrink = fShrink;
+                        if (hasB) s.flexBasis = fBasis;
+                    }
+                    break;
+
                 case "flex-grow":
                     if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float grow))
                         s.flexGrow = grow;
@@ -106,6 +133,11 @@ namespace WebUIBridge.Runtime.Layout
                 case "flex-shrink":
                     if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float shrink))
                         s.flexShrink = shrink;
+                    break;
+
+                case "flex-basis":
+                    if (TryParseLength(val, out Length basis))
+                        s.flexBasis = basis;
                     break;
 
                 // Dimensions
@@ -197,8 +229,7 @@ namespace WebUIBridge.Runtime.Layout
                     if (ParseColor(val, out Color textCol))
                     {
                         s.color = textCol;
-                        if (ve is Label lCol) lCol.style.color = textCol;
-                        foreach (var c in ve.Children()) if (c is Label childL) childL.style.color = textCol;
+                        if (ve != null) SetColorOnVisualElementAndChildren(ve, textCol);
                     }
                     break;
 
@@ -238,11 +269,10 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "font-size":
-                    if (TryParseLength(val, out Length fs))
+                    if (TryParseLength(val, out Length fontSzLength))
                     {
-                        s.fontSize = fs;
-                        if (ve is Label lFs) lFs.style.fontSize = fs;
-                        foreach (var c in ve.Children()) if (c is Label childL) childL.style.fontSize = fs;
+                        s.fontSize = fontSzLength;
+                        if (ve != null) SetFontSizeOnVisualElementAndChildren(ve, fontSzLength);
                     }
                     break;
 
@@ -410,6 +440,40 @@ namespace WebUIBridge.Runtime.Layout
                     return true;
                 }
             }
+            else if (clean.EndsWith("vw"))
+            {
+                if (float.TryParse(clean.Replace("vw", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float valVw))
+                {
+                    length = GetViewportWidth() * (valVw / 100f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("vh"))
+            {
+                if (float.TryParse(clean.Replace("vh", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float valVh))
+                {
+                    length = GetViewportHeight() * (valVh / 100f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("vmin"))
+            {
+                if (float.TryParse(clean.Replace("vmin", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float valVmin))
+                {
+                    float vminBase = Mathf.Min(GetViewportWidth(), GetViewportHeight());
+                    length = vminBase * (valVmin / 100f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("vmax"))
+            {
+                if (float.TryParse(clean.Replace("vmax", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float valVmax))
+                {
+                    float vmaxBase = Mathf.Max(GetViewportWidth(), GetViewportHeight());
+                    length = vmaxBase * (valVmax / 100f);
+                    return true;
+                }
+            }
             else if (clean.EndsWith("px") || clean.EndsWith("pt") || clean.EndsWith("em") || clean.EndsWith("rem"))
             {
                 string numStr = clean.Replace("px", "").Replace("pt", "").Replace("em", "").Replace("rem", "").Trim();
@@ -426,6 +490,20 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             return false;
+        }
+
+        public static float GetViewportWidth()
+        {
+            if (CSSParser.TargetViewportWidth > 0f) return CSSParser.TargetViewportWidth;
+            if (UnityEngine.Screen.width > 0) return UnityEngine.Screen.width;
+            return 1024f;
+        }
+
+        public static float GetViewportHeight()
+        {
+            if (CSSParser.TargetViewportHeight > 0f) return CSSParser.TargetViewportHeight;
+            if (UnityEngine.Screen.height > 0) return UnityEngine.Screen.height;
+            return 768f;
         }
 
         private static bool EvaluateMathExpression(string expr, out float result)
@@ -605,7 +683,7 @@ namespace WebUIBridge.Runtime.Layout
             }
             else if (float.TryParse(comp, NumberStyles.Float, CultureInfo.InvariantCulture, out float val))
             {
-                result = maxVal > 1f ? (val > 1f ? Mathf.Clamp01(val / maxVal) : Mathf.Clamp01(val)) : Mathf.Clamp01(val);
+                result = maxVal > 1f ? Mathf.Clamp01(val / maxVal) : Mathf.Clamp01(val);
                 return true;
             }
             return false;
@@ -746,6 +824,72 @@ namespace WebUIBridge.Runtime.Layout
 
             tex.Apply();
             return tex;
+        }
+
+        private static void SetColorOnVisualElementAndChildren(VisualElement ve, Color textCol)
+        {
+            if (ve == null) return;
+            ve.style.color = textCol;
+            if (ve is Label label) label.style.color = textCol;
+            foreach (var child in ve.Children())
+            {
+                SetColorOnVisualElementAndChildren(child, textCol);
+            }
+        }
+
+        private static void SetFontSizeOnVisualElementAndChildren(VisualElement ve, Length fs)
+        {
+            if (ve == null) return;
+            ve.style.fontSize = fs;
+            if (ve is Label label) label.style.fontSize = fs;
+            foreach (var child in ve.Children())
+            {
+                SetFontSizeOnVisualElementAndChildren(child, fs);
+            }
+        }
+
+        private static void ParseFlexShorthand(string val, out float flexGrow, out float flexShrink, out Length flexBasis, out bool hasBasis)
+        {
+            flexGrow = 1f;
+            flexShrink = 1f;
+            flexBasis = new Length(0, LengthUnit.Pixel);
+            hasBasis = false;
+
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length == 1)
+            {
+                if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float g))
+                {
+                    flexGrow = g;
+                    flexShrink = 1f;
+                }
+                else if (parts[0].Equals("auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    flexGrow = 1f;
+                    flexShrink = 1f;
+                    flexBasis = Length.Auto();
+                    hasBasis = true;
+                }
+                else if (parts[0].Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    flexGrow = 0f;
+                    flexShrink = 0f;
+                    flexBasis = Length.Auto();
+                    hasBasis = true;
+                }
+            }
+            else if (parts.Length >= 2)
+            {
+                if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float g)) flexGrow = g;
+                if (float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) flexShrink = s;
+                if (parts.Length >= 3 && TryParseLength(parts[2], out Length b))
+                {
+                    flexBasis = b;
+                    hasBasis = true;
+                }
+            }
         }
 
         public void Dispose()

@@ -57,6 +57,28 @@ namespace WebUIBridge.Runtime.Style
                     continue;
                 }
 
+                if (selectorsText.StartsWith("@media", StringComparison.OrdinalIgnoreCase))
+                {
+                    int mediaEnd = FindMatchingCloseBrace(cleanCss, openBrace);
+                    if (mediaEnd == -1) mediaEnd = len;
+
+                    string mediaBody = cleanCss.Substring(openBrace + 1, Math.Max(0, mediaEnd - openBrace - 1)).Trim();
+                    pos = mediaEnd + 1;
+
+                    string condition = selectorsText.Length > 6 ? selectorsText.Substring(6).Trim() : "";
+                    var innerResult = ParseFullStylesheet(mediaBody);
+                    foreach (var rule in innerResult.Rules)
+                    {
+                        rule.MediaQueryCondition = condition;
+                        result.Rules.Add(rule);
+                    }
+                    foreach (var kvp in innerResult.Keyframes)
+                    {
+                        result.Keyframes[kvp.Key] = kvp.Value;
+                    }
+                    continue;
+                }
+
                 int closeBrace = cleanCss.IndexOf('}', openBrace);
                 if (closeBrace == -1) closeBrace = len;
 
@@ -158,6 +180,35 @@ namespace WebUIBridge.Runtime.Style
                     style.SetProperty(prop, val);
                 }
             }
+        }
+
+        public static float TargetViewportWidth { get; set; } = 0f;
+        public static float TargetViewportHeight { get; set; } = 0f;
+
+        public static bool EvaluateMediaQuery(string condition)
+        {
+            if (string.IsNullOrWhiteSpace(condition)) return true;
+            condition = condition.ToLowerInvariant();
+
+            float currentWidth = TargetViewportWidth > 0f ? TargetViewportWidth : (UnityEngine.Screen.width > 0 ? UnityEngine.Screen.width : 1024f);
+
+            if (condition.Contains("max-width"))
+            {
+                var match = Regex.Match(condition, @"max-width\s*:\s*(\d+)px");
+                if (match.Success && float.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float maxWidth))
+                {
+                    return currentWidth <= maxWidth;
+                }
+            }
+            else if (condition.Contains("min-width"))
+            {
+                var match = Regex.Match(condition, @"min-width\s*:\s*(\d+)px");
+                if (match.Success && float.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float minWidth))
+                {
+                    return currentWidth >= minWidth;
+                }
+            }
+            return true;
         }
     }
 }

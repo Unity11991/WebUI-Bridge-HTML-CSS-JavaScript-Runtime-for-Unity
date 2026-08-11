@@ -142,6 +142,23 @@ namespace WebUIBridge.Runtime.Fonts
             if (string.IsNullOrEmpty(fontUrl)) return;
 
             string cleanName = ExtractPrimaryFontName(fontName);
+            if (cleanName.StartsWith("var(") || cleanName == "inherit" || cleanName == "initial" || cleanName == "unset")
+            {
+                callback?.Invoke(GetFont(cleanName));
+                return;
+            }
+
+            if (fontUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                fontUrl = "https://" + fontUrl.Substring(7);
+            }
+
+            if (fontUrl.Contains("w3.org") || (!fontUrl.Contains("fonts.gstatic.com") && !fontUrl.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)))
+            {
+                callback?.Invoke(GetFont(cleanName));
+                return;
+            }
+
             if (_fontCache.TryGetValue(cleanName, out var cached) && cached != null)
             {
                 callback?.Invoke(cached);
@@ -194,6 +211,11 @@ namespace WebUIBridge.Runtime.Fonts
         {
             if (string.IsNullOrEmpty(cssUrl)) return;
 
+            if (cssUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                cssUrl = "https://" + cssUrl.Substring(7);
+            }
+
             try
             {
                 using (var www = UnityWebRequest.Get(cssUrl))
@@ -224,30 +246,36 @@ namespace WebUIBridge.Runtime.Fonts
             if (string.IsNullOrWhiteSpace(cssContent)) return;
 
             var loadedFonts = new Dictionary<string, Font>();
-            var fontFamilyMatches = Regex.Matches(cssContent, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;");
-            var fontUrlMatches = Regex.Matches(cssContent, @"https?://[^\s""'\)]+");
+            var fontFaceMatches = Regex.Matches(cssContent, @"@font-face\s*\{([^}]+)\}", RegexOptions.IgnoreCase);
 
-            for (int i = 0; i < fontFamilyMatches.Count; i++)
+            foreach (Match match in fontFaceMatches)
             {
-                string family = ExtractPrimaryFontName(fontFamilyMatches[i].Groups[1].Value);
-                string url = i < fontUrlMatches.Count ? fontUrlMatches[i].Value : "";
+                string block = match.Groups[1].Value;
+                var familyMatch = Regex.Match(block, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;", RegexOptions.IgnoreCase);
+                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^\s""'\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
 
-                if (!string.IsNullOrEmpty(family))
+                if (familyMatch.Success)
                 {
-                    if (!string.IsNullOrEmpty(url))
+                    string family = ExtractPrimaryFontName(familyMatch.Groups[1].Value);
+                    string url = urlMatch.Success ? urlMatch.Groups[1].Value : "";
+
+                    if (!string.IsNullOrEmpty(family) && !family.StartsWith("var(") && family != "inherit" && family != "initial")
                     {
-                        LoadFontFromUrl(family, url, loadedFont =>
+                        if (!string.IsNullOrEmpty(url))
                         {
-                            if (loadedFont != null)
+                            LoadFontFromUrl(family, url, loadedFont =>
                             {
-                                loadedFonts[family] = loadedFont;
-                            }
-                        });
-                    }
-                    else
-                    {
-                        Font? sysFont = GetFont(family);
-                        if (sysFont != null) loadedFonts[family] = sysFont;
+                                if (loadedFont != null)
+                                {
+                                    loadedFonts[family] = loadedFont;
+                                }
+                            });
+                        }
+                        else
+                        {
+                            Font? sysFont = GetFont(family);
+                            if (sysFont != null) loadedFonts[family] = sysFont;
+                        }
                     }
                 }
             }

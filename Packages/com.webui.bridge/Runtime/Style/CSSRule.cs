@@ -9,6 +9,7 @@ namespace WebUIBridge.Runtime.Style
         public string SelectorText { get; }
         public CSSSpecificity Specificity { get; }
         public CSSStyleDeclaration Style { get; } = new CSSStyleDeclaration();
+        public string? MediaQueryCondition { get; set; }
 
         public CSSRule(string selectorText)
         {
@@ -20,6 +21,11 @@ namespace WebUIBridge.Runtime.Style
         {
             if (element == null || string.IsNullOrWhiteSpace(SelectorText)) return false;
 
+            if (!string.IsNullOrEmpty(MediaQueryCondition) && !CSSParser.EvaluateMediaQuery(MediaQueryCondition))
+            {
+                return false;
+            }
+
             // Pseudo-class handling (e.g. :hover, :disabled, :active)
             string selector = SelectorText;
             if (selector.Contains(":disabled") && !element.HasAttribute("disabled")) return false;
@@ -29,7 +35,7 @@ namespace WebUIBridge.Runtime.Style
                 selector = selector.Substring(0, colonIndex);
             }
 
-            return SelectorEngine.MatchesSimpleSelector(element, selector);
+            return SelectorEngine.MatchesSelector(element, selector);
         }
 
         private static CSSSpecificity CalculateSpecificity(string selector)

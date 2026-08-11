@@ -252,6 +252,25 @@ namespace WebUIBridge.Runtime.JavaScript
             }
         }
 
+        public string type
+        {
+            get
+            {
+                string tag = Element.TagName.ToLowerInvariant();
+                string? attrType = Element.GetAttribute("type")?.ToLowerInvariant();
+                if (tag == "button")
+                {
+                    if (attrType == "button" || attrType == "submit" || attrType == "reset")
+                    {
+                        return attrType;
+                    }
+                    return "submit";
+                }
+                return attrType ?? string.Empty;
+            }
+            set => Element.SetAttribute("type", value);
+        }
+
         public bool disabled
         {
             get => Element.HasAttribute("disabled");
@@ -515,10 +534,27 @@ namespace WebUIBridge.Runtime.JavaScript
                 WrapElement(el);
             }
 
-            // Execute all <script> block contents in Document
+            // Execute all <script> block contents and external <script src="..."> in Document
             var scriptElems = _document.GetElementsByTagName("script");
             foreach (var scriptElem in scriptElems)
             {
+                string src = scriptElem.GetAttribute("src") ?? "";
+                if (!string.IsNullOrWhiteSpace(src))
+                {
+                    try
+                    {
+                        string jsContent = LoadExternalScript(src);
+                        if (!string.IsNullOrWhiteSpace(jsContent))
+                        {
+                            _engine.Execute(jsContent);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        UnityEngine.Debug.LogWarning($"[JintDOMBridge] Note: External script '{src}' relies on extended browser DOM APIs ({ex.Message}).");
+                    }
+                }
+
                 if (!string.IsNullOrWhiteSpace(scriptElem.TextContent))
                 {
                     try
@@ -531,6 +567,38 @@ namespace WebUIBridge.Runtime.JavaScript
                     }
                 }
             }
+        }
+
+        private string LoadExternalScript(string src)
+        {
+            if (string.IsNullOrWhiteSpace(src)) return string.Empty;
+
+            try
+            {
+                if (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        src = "https://" + src.Substring(7);
+                    }
+
+                    using (var client = new System.Net.WebClient())
+                    {
+                        client.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                        return client.DownloadString(src);
+                    }
+                }
+                else if (System.IO.File.Exists(src))
+                {
+                    return System.IO.File.ReadAllText(src);
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[JintDOMBridge] Exception downloading script '{src}': {ex.Message}");
+            }
+
+            return string.Empty;
         }
 
         public ElementJSProxy WrapElement(Element elem)

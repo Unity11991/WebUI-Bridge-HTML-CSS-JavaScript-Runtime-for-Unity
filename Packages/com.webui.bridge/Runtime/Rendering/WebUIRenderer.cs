@@ -33,8 +33,37 @@ namespace WebUIBridge.Runtime.Rendering
                 return emptyContainer;
             }
 
+            if (styleEngine != null)
+            {
+                var styleNodes = document.QuerySelectorAll("style");
+                foreach (var styleElem in styleNodes)
+                {
+                    if (!string.IsNullOrWhiteSpace(styleElem.TextContent))
+                    {
+                        styleEngine.ParseStyleSheet(styleElem.TextContent);
+                    }
+                }
+
+                var linkNodes = document.QuerySelectorAll("link");
+                foreach (var linkElem in linkNodes)
+                {
+                    string rel = linkElem.GetAttribute("rel") ?? "";
+                    string href = linkElem.GetAttribute("href") ?? "";
+
+                    if (rel.Equals("stylesheet", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(href))
+                    {
+                        LoadAndParseExternalStyleSheet(href, styleEngine, assetLoader);
+                    }
+                }
+            }
+
             var rootVe = RenderNode(document.Body, styleEngine, assetLoader);
-            rootVe.style.width = Length.Percent(100);
+            if (rootVe != null)
+            {
+                rootVe.style.width = Length.Percent(100);
+                rootVe.style.minHeight = Length.Percent(100);
+                rootVe.style.flexGrow = 1;
+            }
 
             var scrollView = new ScrollView(ScrollViewMode.Vertical);
             scrollView.style.width = Length.Percent(100);
@@ -45,10 +74,94 @@ namespace WebUIBridge.Runtime.Rendering
             scrollView.style.right = 0;
             scrollView.style.top = 0;
             scrollView.style.bottom = 0;
-            scrollView.Add(rootVe);
+
+            if (rootVe != null)
+            {
+                if (rootVe.style.backgroundColor.keyword != StyleKeyword.Null && rootVe.style.backgroundColor.value != Color.clear)
+                {
+                    scrollView.style.backgroundColor = rootVe.style.backgroundColor;
+                }
+                scrollView.Add(rootVe);
+            }
+
+            scrollView.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                float newW = evt.newRect.width;
+                float newH = evt.newRect.height;
+                if (newW > 0 && newH > 0)
+                {
+                    bool wChanged = Math.Abs(newW - CSSParser.TargetViewportWidth) > 1f;
+                    bool hChanged = Math.Abs(newH - CSSParser.TargetViewportHeight) > 1f;
+
+                    if (wChanged || hChanged)
+                    {
+                        CSSParser.TargetViewportWidth = newW;
+                        CSSParser.TargetViewportHeight = newH;
+                        ReapplyResponsiveStyles(document, styleEngine);
+                    }
+                }
+            });
 
             _currentScrollView = scrollView;
             return scrollView;
+        }
+
+        private void ReapplyResponsiveStyles(Document document, IWebUIStyleEngine? styleEngine)
+        {
+            if (document == null) return;
+            foreach (var kvp in _nodeToVeMap)
+            {
+                if (kvp.Key is Element elem && kvp.Value is VisualElement ve)
+                {
+                    ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
+                    if (ve is Label labelElem)
+                    {
+                        labelElem.text = GetFormattedTextContent(elem, styleEngine);
+                    }
+                }
+            }
+        }
+
+        private void LoadAndParseExternalStyleSheet(string href, IWebUIStyleEngine styleEngine, IWebUIAssetLoader? assetLoader)
+        {
+            if (string.IsNullOrWhiteSpace(href) || styleEngine == null) return;
+
+            try
+            {
+                if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    using (var client = new System.Net.Http.HttpClient())
+                    {
+                        client.Timeout = TimeSpan.FromSeconds(5);
+                        string cssText = client.GetStringAsync(href).GetAwaiter().GetResult();
+                        if (!string.IsNullOrWhiteSpace(cssText))
+                        {
+                            styleEngine.ParseStyleSheet(cssText);
+                        }
+                    }
+                }
+                else
+                {
+                    string? cssText = null;
+                    if (assetLoader != null && assetLoader.AssetExists(href))
+                    {
+                        cssText = assetLoader.LoadTextAsset(href);
+                    }
+                    else if (System.IO.File.Exists(href))
+                    {
+                        cssText = System.IO.File.ReadAllText(href);
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(cssText))
+                    {
+                        styleEngine.ParseStyleSheet(cssText);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[WebUIRenderer] Failed to load external stylesheet '{href}': {ex.Message}");
+            }
         }
 
         public VisualElement RenderNode(Node node, IWebUIStyleEngine? styleEngine = null, IWebUIAssetLoader? assetLoader = null)
@@ -152,7 +265,6 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h6":
                     var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    heading.style.color = Color.black;
                     heading.style.marginBottom = 6;
                     if (tag == "h1") heading.style.fontSize = 24;
                     else if (tag == "h2") heading.style.fontSize = 20;
@@ -178,177 +290,227 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = aLabel;
                     break;
 
+                case "form":
+                    var formBox = new VisualElement();
+                    formBox.style.flexDirection = FlexDirection.Column;
+                    formBox.style.marginTop = 6;
+                    formBox.style.marginBottom = 6;
+                    elem.SetAttribute("data-form", "true");
+                    ve = formBox;
+                    break;
+
+                case "fieldset":
+                    var fieldsetBox = new VisualElement();
+                    fieldsetBox.style.borderLeftWidth = 1;
+                    fieldsetBox.style.borderTopWidth = 1;
+                    fieldsetBox.style.borderRightWidth = 1;
+                    fieldsetBox.style.borderBottomWidth = 1;
+                    fieldsetBox.style.borderLeftColor = new Color(0.20f, 0.25f, 0.35f);
+                    fieldsetBox.style.borderTopColor = new Color(0.20f, 0.25f, 0.35f);
+                    fieldsetBox.style.borderRightColor = new Color(0.20f, 0.25f, 0.35f);
+                    fieldsetBox.style.borderBottomColor = new Color(0.20f, 0.25f, 0.35f);
+                    fieldsetBox.style.borderTopLeftRadius = 8;
+                    fieldsetBox.style.borderTopRightRadius = 8;
+                    fieldsetBox.style.borderBottomLeftRadius = 8;
+                    fieldsetBox.style.borderBottomRightRadius = 8;
+                    fieldsetBox.style.paddingLeft = 16;
+                    fieldsetBox.style.paddingRight = 16;
+                    fieldsetBox.style.paddingTop = 16;
+                    fieldsetBox.style.paddingBottom = 16;
+                    fieldsetBox.style.marginTop = 10;
+                    fieldsetBox.style.marginBottom = 10;
+                    fieldsetBox.style.flexDirection = FlexDirection.Column;
+                    ve = fieldsetBox;
+                    break;
+
+                case "legend":
+                    var legendLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                    legendLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    legendLabel.style.fontSize = 14;
+                    legendLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                    legendLabel.style.marginBottom = 8;
+                    ve = legendLabel;
+                    break;
+
                 case "p":
-                case "label":
                     var label = new Label(GetFormattedTextContent(elem, styleEngine));
                     label.style.fontSize = 14;
-                    label.style.color = Color.black;
                     ve = label;
                     break;
 
-                case "b":
-                case "strong":
-                    var bLabel = new Label(GetFormattedTextContent(elem));
-                    bLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    ve = bLabel;
-                    break;
-
-                case "i":
-                case "em":
-                    string vIconName = elem.GetAttribute("name") ?? elem.GetAttribute("data-icon") ?? "";
-                    if (!string.IsNullOrEmpty(vIconName))
+                case "label":
+                    var labelVe = new Label(GetFormattedTextContent(elem, styleEngine));
+                    labelVe.style.fontSize = 14;
+                    string forId = elem.GetAttribute("for");
+                    if (!string.IsNullOrEmpty(forId))
                     {
-                        var iIconImg = new Image();
-                        iIconImg.image = GenerateOpenSourceIconTexture(vIconName, Color.white);
-                        ve = iIconImg;
+                        labelVe.RegisterCallback<ClickEvent>(evt =>
+                        {
+                            if (elem.OwnerDocument != null)
+                            {
+                                var targetElem = elem.OwnerDocument.GetElementById(forId);
+                                if (targetElem?.BoundVisualElement != null)
+                                {
+                                    (targetElem.BoundVisualElement as VisualElement)?.Focus();
+                                    if (targetElem.BoundVisualElement is Toggle t)
+                                    {
+                                        t.value = !t.value;
+                                    }
+                                }
+                            }
+                        });
                     }
-                    else
-                    {
-                        var iLabel = new Label(GetFormattedTextContent(elem));
-                        iLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
-                        ve = iLabel;
-                    }
+                    ve = labelVe;
                     break;
 
-                case "mark":
-                    var markLabel = new Label(GetFormattedTextContent(elem));
-                    markLabel.style.backgroundColor = new Color(0.99f, 0.88f, 0.28f);
-                    markLabel.style.color = new Color(0.07f, 0.09f, 0.15f);
-                    markLabel.style.paddingLeft = 4;
-                    markLabel.style.paddingRight = 4;
-                    markLabel.style.borderTopLeftRadius = 4;
-                    markLabel.style.borderTopRightRadius = 4;
-                    markLabel.style.borderBottomLeftRadius = 4;
-                    markLabel.style.borderBottomRightRadius = 4;
-                    ve = markLabel;
+                case "output":
+                    var outputLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                    outputLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                    outputLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    ve = outputLabel;
                     break;
 
-                case "small":
-                    var smallLabel = new Label(GetFormattedTextContent(elem));
-                    smallLabel.style.fontSize = 11;
-                    ve = smallLabel;
-                    break;
-
-                case "del":
-                case "s":
-                    var delLabel = new Label(GetFormattedTextContent(elem));
-                    ve = delLabel;
-                    break;
-
-                case "ins":
-                case "u":
-                    var insLabel = new Label(GetFormattedTextContent(elem));
-                    ve = insLabel;
-                    break;
-
-                case "sub":
-                    var subLabel = new Label(GetFormattedTextContent(elem));
-                    subLabel.style.fontSize = 11;
-                    subLabel.style.marginTop = 4;
-                    ve = subLabel;
-                    break;
-
-                case "sup":
-                    var supLabel = new Label(GetFormattedTextContent(elem));
-                    supLabel.style.fontSize = 11;
-                    supLabel.style.marginBottom = 4;
-                    ve = supLabel;
-                    break;
-
-                case "abbr":
-                    var abbrLabel = new Label(GetFormattedTextContent(elem));
-                    if (elem.HasAttribute("title"))
-                    {
-                        abbrLabel.tooltip = elem.GetAttribute("title");
-                    }
-                    ve = abbrLabel;
-                    break;
-
-                case "address":
-                    var addrBox = new VisualElement();
-                    addrBox.style.marginTop = 6;
-                    addrBox.style.marginBottom = 10;
-                    var addrLabel = new Label(GetFormattedTextContent(elem));
-                    addrLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
-                    addrBox.Add(addrLabel);
-                    ve = addrBox;
-                    break;
-
-                case "bdo":
-                    string bdoText = GetFormattedTextContent(elem);
-                    if (elem.GetAttribute("dir")?.Equals("rtl", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        char[] arr = bdoText.ToCharArray();
-                        Array.Reverse(arr);
-                        bdoText = new string(arr);
-                    }
-                    var bdoLabel = new Label(bdoText);
-                    ve = bdoLabel;
-                    break;
-
-                case "blockquote":
-                    var bqBox = new VisualElement();
-                    bqBox.style.borderLeftWidth = 4;
-                    bqBox.style.borderLeftColor = new Color(0.22f, 0.74f, 0.97f);
-                    bqBox.style.paddingLeft = 12;
-                    bqBox.style.marginTop = 10;
-                    bqBox.style.marginBottom = 10;
-                    bqBox.style.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
-                    bqBox.style.borderTopLeftRadius = 4;
-                    bqBox.style.borderBottomLeftRadius = 4;
-                    var bqLabel = new Label(GetFormattedTextContent(elem));
-                    bqLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
-                    bqLabel.style.fontSize = 14;
-                    bqBox.Add(bqLabel);
-                    ve = bqBox;
-                    break;
-
-                case "cite":
-                    var citeLabel = new Label(GetFormattedTextContent(elem));
-                    citeLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
-                    ve = citeLabel;
-                    break;
-
-                case "q":
-                    var qLabel = new Label("“" + GetFormattedTextContent(elem) + "”");
-                    qLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
-                    ve = qLabel;
+                case "datalist":
+                    var datalistVe = new VisualElement();
+                    datalistVe.style.display = DisplayStyle.None;
+                    ve = datalistVe;
                     break;
 
                 case "input":
                     string inputType = elem.GetAttribute("type")?.ToLowerInvariant() ?? "text";
-                    if (inputType == "checkbox")
+                    if (inputType == "hidden")
                     {
+                        var hiddenVe = new VisualElement();
+                        hiddenVe.style.display = DisplayStyle.None;
+                        ve = hiddenVe;
+                    }
+                    else if (inputType == "checkbox")
+                    {
+                        if (!elem.HasAttribute("data-default-checked")) elem.SetAttribute("data-default-checked", elem.HasAttribute("checked") ? "true" : "false");
                         var toggle = new Toggle();
                         toggle.value = elem.HasAttribute("checked");
                         toggle.style.marginBottom = 6;
+                        toggle.RegisterValueChangedCallback(evt =>
+                        {
+                            if (evt.newValue) elem.SetAttribute("checked", "true");
+                            else elem.RemoveAttribute("checked");
+                        });
                         ve = toggle;
+                    }
+                    else if (inputType == "radio")
+                    {
+                        if (!elem.HasAttribute("data-default-checked")) elem.SetAttribute("data-default-checked", elem.HasAttribute("checked") ? "true" : "false");
+                        var radioToggle = new Toggle();
+                        radioToggle.value = elem.HasAttribute("checked");
+                        radioToggle.style.marginBottom = 6;
+
+                        string groupName = elem.GetAttribute("name") ?? "";
+                        radioToggle.RegisterValueChangedCallback(evt =>
+                        {
+                            if (evt.newValue)
+                            {
+                                elem.SetAttribute("checked", "true");
+                                if (!string.IsNullOrEmpty(groupName) && elem.OwnerDocument != null)
+                                {
+                                    var allRadios = elem.OwnerDocument.QuerySelectorAll($"input[type='radio'][name='{groupName}']");
+                                    foreach (var r in allRadios)
+                                    {
+                                        if (r != elem)
+                                        {
+                                            r.RemoveAttribute("checked");
+                                            if (r.BoundVisualElement is Toggle otherToggle)
+                                            {
+                                                otherToggle.SetValueWithoutNotify(false);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                elem.RemoveAttribute("checked");
+                            }
+                        });
+                        ve = radioToggle;
                     }
                     else if (inputType == "range")
                     {
+                        if (!elem.HasAttribute("data-default-value")) elem.SetAttribute("data-default-value", elem.GetAttribute("value") ?? "0");
                         var slider = new Slider();
                         if (float.TryParse(elem.GetAttribute("min") ?? "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rMin)) slider.lowValue = rMin;
                         if (float.TryParse(elem.GetAttribute("max") ?? "100", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rMax)) slider.highValue = rMax;
                         if (float.TryParse(elem.GetAttribute("value") ?? "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rVal)) slider.value = rVal;
                         if (float.TryParse(elem.GetAttribute("step") ?? "1", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rStep)) slider.pageSize = rStep;
+                        slider.RegisterValueChangedCallback(evt =>
+                        {
+                            elem.SetAttribute("value", evt.newValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        });
                         ve = slider;
+                    }
+                    else if (inputType == "color")
+                    {
+                        var colBtn = new Button();
+                        colBtn.text = elem.GetAttribute("value") ?? "#38bdf8";
+                        colBtn.style.height = 32;
+                        colBtn.style.marginBottom = 6;
+                        ve = colBtn;
+                    }
+                    else if (inputType == "file")
+                    {
+                        var fileBtn = new Button();
+                        fileBtn.text = "Choose File";
+                        fileBtn.style.height = 32;
+                        fileBtn.style.marginBottom = 6;
+                        ve = fileBtn;
+                    }
+                    else if (inputType == "button" || inputType == "submit" || inputType == "reset" || inputType == "image")
+                    {
+                        var btn = new Button();
+                        btn.text = elem.GetAttribute("value") ?? (inputType == "submit" ? "Submit" : (inputType == "reset" ? "Reset" : "Button"));
+                        btn.style.height = 32;
+                        btn.style.marginBottom = 6;
+                        ve = btn;
                     }
                     else
                     {
+                        if (!elem.HasAttribute("data-default-value")) elem.SetAttribute("data-default-value", elem.GetAttribute("value") ?? string.Empty);
                         var textField = new TextField();
+                        if (inputType == "password")
+                        {
+                            textField.isPasswordField = true;
+                            textField.maskChar = '*';
+                        }
                         textField.value = elem.GetAttribute("value") ?? string.Empty;
+                        if (elem.HasAttribute("placeholder")) textField.tooltip = elem.GetAttribute("placeholder");
+                        if (elem.HasAttribute("readonly")) textField.isReadOnly = true;
+                        if (int.TryParse(elem.GetAttribute("maxlength"), out int maxLen)) textField.maxLength = maxLen;
                         textField.style.height = 32;
                         textField.style.marginBottom = 6;
+                        textField.RegisterValueChangedCallback(evt =>
+                        {
+                            elem.SetAttribute("value", evt.newValue);
+                        });
                         ve = textField;
                     }
+                    if (elem.HasAttribute("disabled")) ve.SetEnabled(false);
                     break;
 
                 case "textarea":
+                    if (!elem.HasAttribute("data-default-value")) elem.SetAttribute("data-default-value", elem.TextContent ?? string.Empty);
                     var multilineText = new TextField();
                     multilineText.multiline = true;
                     multilineText.value = elem.TextContent;
+                    if (elem.HasAttribute("placeholder")) multilineText.tooltip = elem.GetAttribute("placeholder");
+                    if (elem.HasAttribute("readonly")) multilineText.isReadOnly = true;
+                    if (int.TryParse(elem.GetAttribute("maxlength"), out int taMaxLen)) multilineText.maxLength = taMaxLen;
                     multilineText.style.height = 60;
                     multilineText.style.marginBottom = 6;
+                    multilineText.RegisterValueChangedCallback(evt =>
+                    {
+                        elem.SetAttribute("value", evt.newValue);
+                        elem.TextContent = evt.newValue;
+                    });
+                    if (elem.HasAttribute("disabled")) multilineText.SetEnabled(false);
                     ve = multilineText;
                     break;
 
@@ -356,6 +518,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "unity-dropdown":
                     var dropdown = new DropdownField();
                     var options = new List<string>();
+                    string selectedOpt = null;
                     string choicesAttr = elem.GetAttribute("choices");
                     if (!string.IsNullOrEmpty(choicesAttr))
                     {
@@ -363,18 +526,45 @@ namespace WebUIBridge.Runtime.Rendering
                     }
                     foreach (var child in elem.ChildNodes)
                     {
-                        if (child is Element optElem && optElem.TagName.Equals("option", StringComparison.OrdinalIgnoreCase))
+                        if (child is Element optElem)
                         {
-                            options.Add(optElem.TextContent);
+                            if (optElem.TagName.Equals("option", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string optVal = optElem.TextContent;
+                                options.Add(optVal);
+                                if (optElem.HasAttribute("selected"))
+                                {
+                                    selectedOpt = optVal;
+                                }
+                            }
+                            else if (optElem.TagName.Equals("optgroup", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string grpLabel = optElem.GetAttribute("label") ?? "Group";
+                                foreach (var grpChild in optElem.ChildNodes)
+                                {
+                                    if (grpChild is Element grpOpt && grpOpt.TagName.Equals("option", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        string optVal = $"{grpLabel}: {grpOpt.TextContent}";
+                                        options.Add(optVal);
+                                        if (grpOpt.HasAttribute("selected")) selectedOpt = optVal;
+                                    }
+                                }
+                            }
                         }
                     }
                     if (options.Count > 0)
                     {
                         dropdown.choices = options;
-                        dropdown.value = elem.GetAttribute("value") ?? options[0];
+                        dropdown.value = selectedOpt ?? elem.GetAttribute("value") ?? options[0];
                     }
+                    if (!elem.HasAttribute("data-default-value")) elem.SetAttribute("data-default-value", dropdown.value ?? string.Empty);
                     dropdown.style.height = 32;
                     dropdown.style.marginBottom = 6;
+                    dropdown.RegisterValueChangedCallback(evt =>
+                    {
+                        elem.SetAttribute("value", evt.newValue);
+                    });
+                    if (elem.HasAttribute("disabled")) dropdown.SetEnabled(false);
                     ve = dropdown;
                     break;
 
@@ -466,12 +656,24 @@ namespace WebUIBridge.Runtime.Rendering
                                 }
                             });
                         }
-                        else if (assetLoader != null)
+                        else
                         {
                             try
                             {
-                                Texture2D? tex = assetLoader.LoadTexture(src);
-                                if (tex != null) img.image = tex;
+                                Texture2D? tex = assetLoader?.LoadTexture(src);
+                                if (tex == null && System.IO.File.Exists(src))
+                                {
+                                    byte[] fileData = System.IO.File.ReadAllBytes(src);
+                                    var loadedTex = new Texture2D(2, 2);
+                                    if (ImageConversion.LoadImage(loadedTex, fileData))
+                                    {
+                                        tex = loadedTex;
+                                    }
+                                }
+                                if (tex != null)
+                                {
+                                    img.image = tex;
+                                }
                                 else if (!string.IsNullOrEmpty(altText))
                                 {
                                     imgContainer.Clear();
@@ -631,11 +833,28 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "ul":
-                    ve = RenderListElement(elem, isOrdered: false);
-                    break;
-
                 case "ol":
-                    ve = RenderListElement(elem, isOrdered: true);
+                    var listBox = new VisualElement();
+                    listBox.style.flexDirection = FlexDirection.Column;
+                    string lstType = "";
+                    if (styleEngine != null)
+                    {
+                        var listStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                        lstType = listStyle?.GetPropertyValue("list-style-type") ?? "";
+                    }
+                    if (string.IsNullOrEmpty(lstType)) lstType = elem.GetAttribute("list-style-type") ?? "";
+
+                    if (lstType.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        listBox.style.paddingLeft = 0;
+                    }
+                    else
+                    {
+                        listBox.style.paddingLeft = 16;
+                    }
+                    listBox.style.marginTop = 4;
+                    listBox.style.marginBottom = 4;
+                    ve = listBox;
                     break;
 
                 case "dl":
@@ -663,14 +882,51 @@ namespace WebUIBridge.Runtime.Rendering
                 case "li":
                     var liBox = new VisualElement();
                     liBox.style.flexDirection = FlexDirection.Row;
+                    liBox.style.alignItems = Align.Center;
                     liBox.style.marginBottom = 4;
-                    var liBullet = new Label("•");
-                    liBullet.style.color = new Color(0.22f, 0.74f, 0.97f);
-                    liBullet.style.marginRight = 8;
-                    liBullet.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    var liText = new Label(GetFormattedTextContent(elem));
-                    liBox.Add(liBullet);
-                    liBox.Add(liText);
+
+                    Element? parentList = elem.ParentElement;
+                    string liLstType = "";
+                    if (styleEngine != null)
+                    {
+                        var liStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                        liLstType = liStyle?.GetPropertyValue("list-style-type") ?? "";
+                        if (string.IsNullOrEmpty(liLstType) && parentList != null)
+                        {
+                            var pStyle = styleEngine.ResolveComputedStyle(parentList) as CSSStyleDeclaration;
+                            liLstType = pStyle?.GetPropertyValue("list-style-type") ?? "";
+                        }
+                    }
+                    if (string.IsNullOrEmpty(liLstType) && parentList != null)
+                    {
+                        liLstType = parentList.GetAttribute("list-style-type") ?? "";
+                    }
+
+                    if (!liLstType.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool isOrdered = parentList != null && parentList.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase);
+                        int idx = 1;
+                        if (isOrdered && parentList != null)
+                        {
+                            foreach (var childNode in parentList.ChildNodes)
+                            {
+                                if (childNode == elem) break;
+                                if (childNode is Element eChild && eChild.TagName.Equals("li", StringComparison.OrdinalIgnoreCase)) idx++;
+                            }
+                        }
+                        string marker = isOrdered ? $"{idx}." : "•";
+                        var bullet = new Label(marker);
+                        bullet.style.marginRight = 6;
+                        bullet.style.color = new Color(0.2f, 0.2f, 0.2f);
+                        bullet.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        liBox.Add(bullet);
+                    }
+
+                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode))
+                    {
+                        var liTextLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                        liBox.Add(liTextLabel);
+                    }
                     ve = liBox;
                     break;
 
@@ -685,9 +941,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "section":
                 case "figure":
                 case "figcaption":
-                case "fieldset":
                 case "div":
-                case "form":
                     ve = new VisualElement();
                     ve.style.flexDirection = FlexDirection.Column;
                     ve.style.width = Length.Percent(100);
@@ -892,9 +1146,9 @@ namespace WebUIBridge.Runtime.Rendering
                             formatted = $"<size={sizePx}>{formatted}</size>";
                         }
                     }
-                    else if (float.TryParse(fontSz.Replace("px", "").Replace("pt", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float px))
+                    else if (WebUILayoutEngine.TryParseLength(fontSz, out Length parsedFontSz))
                     {
-                        formatted = $"<size={Mathf.RoundToInt(px)}>{formatted}</size>";
+                        formatted = $"<size={Mathf.RoundToInt(parsedFontSz.value)}>{formatted}</size>";
                     }
                 }
             }
@@ -982,6 +1236,32 @@ namespace WebUIBridge.Runtime.Rendering
                 inlineDecl.SetProperty(style.Key, style.Value);
             }
             WebUILayoutEngine.ApplyStyleToVisualElement(inlineDecl, ve);
+
+            bool hasFloatedChild = false;
+            foreach (var childNode in elem.ChildNodes)
+            {
+                if (childNode is Element childEl)
+                {
+                    string flt = "";
+                    if (styleEngine != null)
+                    {
+                        var childStyle = styleEngine.ResolveComputedStyle(childEl) as CSSStyleDeclaration;
+                        flt = childStyle?.GetPropertyValue("float") ?? "";
+                    }
+                    if (string.IsNullOrEmpty(flt)) flt = childEl.GetAttribute("float") ?? "";
+
+                    if (flt.Equals("left", StringComparison.OrdinalIgnoreCase) || flt.Equals("right", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasFloatedChild = true;
+                        break;
+                    }
+                }
+            }
+            if (hasFloatedChild)
+            {
+                ve.style.flexDirection = FlexDirection.Row;
+                ve.style.flexWrap = Wrap.Wrap;
+            }
         }
 
         private bool ParseLength(string input, out float value)

@@ -34,5 +34,36 @@ namespace WebUIBridge.Tests
             Assert.That(btn.TextContent, Is.EqualTo("Updated via JS"));
             Assert.That(btn.GetAttribute("data-tested"), Is.EqualTo("true"));
         }
+
+        [Test]
+        public void JintDOMBridge_ExecutesExternalScript_FromScriptSrc()
+        {
+            string tempJsPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "test_cdn_script.js");
+            System.IO.File.WriteAllText(tempJsPath, "var externalScriptLoaded = true;");
+
+            try
+            {
+                var engine = new Engine();
+                var doc = new Document();
+                var evtSys = new WebUIEventSystem();
+
+                Element scriptElem = doc.CreateElement("script");
+                scriptElem.SetAttribute("src", tempJsPath.Replace("\\", "/"));
+                doc.Body.AppendChild(scriptElem);
+
+                var bridge = new JintDOMBridge(engine, doc, evtSys);
+                bridge.BindGlobals();
+
+                var val = engine.Evaluate("externalScriptLoaded");
+                Assert.That(val.AsBoolean(), Is.True);
+            }
+            finally
+            {
+                if (System.IO.File.Exists(tempJsPath))
+                {
+                    System.IO.File.Delete(tempJsPath);
+                }
+            }
+        }
     }
 }

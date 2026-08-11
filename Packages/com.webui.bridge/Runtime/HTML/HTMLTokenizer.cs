@@ -235,13 +235,7 @@ namespace WebUIBridge.Runtime.HTML
 
         private string DecodeHtmlEntities(string input)
         {
-            if (string.IsNullOrEmpty(input)) return string.Empty;
-            return input
-                .Replace("&amp;", "&")
-                .Replace("&lt;", "<")
-                .Replace("&gt;", ">")
-                .Replace("&quot;", "\"")
-                .Replace("&#39;", "'");
+            return HTMLEntityDecoder.Decode(input);
         }
     }
 }

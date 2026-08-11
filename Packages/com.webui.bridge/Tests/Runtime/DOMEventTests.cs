@@ -81,5 +81,143 @@ namespace WebUIBridge.Tests
             Assert.That(parentFired, Is.False);
             Assert.That(clickEvent.PropagationStopped, Is.True);
         }
+
+        [Test]
+        public void ButtonType_NormalButton_DoesNotSubmitOrResetForm()
+        {
+            var eventSystem = new WebUIEventSystem();
+            var doc = new Document();
+
+            Element form = doc.CreateElement("form");
+            doc.Body.AppendChild(form);
+
+            Element input = doc.CreateElement("input");
+            input.SetAttribute("type", "text");
+            input.SetAttribute("value", "Initial");
+            input.SetAttribute("data-default-value", "Initial");
+            form.AppendChild(input);
+
+            Element button = doc.CreateElement("button");
+            button.SetAttribute("type", "button");
+            form.AppendChild(button);
+
+            bool formSubmitted = false;
+            bool formReset = false;
+
+            eventSystem.AddEventListener(form, "submit", new Action<DOMEvent>(e => formSubmitted = true));
+            eventSystem.AddEventListener(form, "reset", new Action<DOMEvent>(e => formReset = true));
+
+            input.SetAttribute("value", "Modified");
+
+            var clickEvent = new DOMEvent("click", bubbles: true) { Target = button };
+            eventSystem.DispatchEvent(clickEvent);
+
+            Assert.That(formSubmitted, Is.False);
+            Assert.That(formReset, Is.False);
+            Assert.That(input.GetAttribute("value"), Is.EqualTo("Modified"));
+        }
+
+        [Test]
+        public void ButtonType_SubmitButton_SubmitsParentForm()
+        {
+            var eventSystem = new WebUIEventSystem();
+            var doc = new Document();
+
+            Element form = doc.CreateElement("form");
+            doc.Body.AppendChild(form);
+
+            Element button = doc.CreateElement("button");
+            button.SetAttribute("type", "submit");
+            form.AppendChild(button);
+
+            bool formSubmitted = false;
+            eventSystem.AddEventListener(form, "submit", new Action<DOMEvent>(e => formSubmitted = true));
+
+            var clickEvent = new DOMEvent("click", bubbles: true) { Target = button };
+            eventSystem.DispatchEvent(clickEvent);
+
+            Assert.That(formSubmitted, Is.True);
+        }
+
+        [Test]
+        public void ButtonType_ResetButton_ResetsFormFields()
+        {
+            var eventSystem = new WebUIEventSystem();
+            var doc = new Document();
+
+            Element form = doc.CreateElement("form");
+            doc.Body.AppendChild(form);
+
+            Element input = doc.CreateElement("input");
+            input.SetAttribute("type", "text");
+            input.SetAttribute("value", "Initial");
+            input.SetAttribute("data-default-value", "Initial");
+            form.AppendChild(input);
+
+            Element button = doc.CreateElement("button");
+            button.SetAttribute("type", "reset");
+            form.AppendChild(button);
+
+            bool formReset = false;
+            eventSystem.AddEventListener(form, "reset", new Action<DOMEvent>(e => formReset = true));
+
+            input.SetAttribute("value", "ChangedValue");
+
+            var clickEvent = new DOMEvent("click", bubbles: true) { Target = button };
+            eventSystem.DispatchEvent(clickEvent);
+
+            Assert.That(formReset, Is.True);
+            Assert.That(input.GetAttribute("value"), Is.EqualTo("Initial"));
+        }
+
+        [Test]
+        public void ButtonType_DefaultType_IsSubmit()
+        {
+            var eventSystem = new WebUIEventSystem();
+            var doc = new Document();
+
+            Element form = doc.CreateElement("form");
+            doc.Body.AppendChild(form);
+
+            Element button = doc.CreateElement("button");
+            form.AppendChild(button);
+
+            bool formSubmitted = false;
+            eventSystem.AddEventListener(form, "submit", new Action<DOMEvent>(e => formSubmitted = true));
+
+            var clickEvent = new DOMEvent("click", bubbles: true) { Target = button };
+            eventSystem.DispatchEvent(clickEvent);
+
+            Assert.That(formSubmitted, Is.True);
+        }
+
+        [Test]
+        public void ButtonType_PreventDefaultOnReset_CancelsFormReset()
+        {
+            var eventSystem = new WebUIEventSystem();
+            var doc = new Document();
+
+            Element form = doc.CreateElement("form");
+            doc.Body.AppendChild(form);
+
+            Element input = doc.CreateElement("input");
+            input.SetAttribute("type", "text");
+            input.SetAttribute("value", "Initial");
+            input.SetAttribute("data-default-value", "Initial");
+            form.AppendChild(input);
+
+            Element button = doc.CreateElement("button");
+            button.SetAttribute("type", "reset");
+            form.AppendChild(button);
+
+            eventSystem.AddEventListener(form, "reset", new Action<DOMEvent>(e => e.PreventDefault()));
+
+            input.SetAttribute("value", "ChangedValue");
+
+            var clickEvent = new DOMEvent("click", bubbles: true) { Target = button };
+            eventSystem.DispatchEvent(clickEvent);
+
+            Assert.That(input.GetAttribute("value"), Is.EqualTo("ChangedValue"));
+        }
     }
 }
