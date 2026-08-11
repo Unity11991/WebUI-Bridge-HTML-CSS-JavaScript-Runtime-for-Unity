@@ -490,16 +490,16 @@ namespace WebUIBridge.Runtime.Layout
                     ApplyOutlineShorthand(s, val, ve);
                     break;
                 case "outline-color":
-                    if (ParseColor(val, out Color oc)) s.outlineColor = oc;
+                    if (ve != null && ParseColor(val, out Color oc)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Color = oc;
                     break;
                 case "outline-width":
-                    if (TryParseFloat(val, out float ow)) s.outlineWidth = ow;
+                    if (ve != null && TryParseFloat(val, out float ow)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Width = ow;
                     break;
                 case "outline-offset":
-                    if (TryParseFloat(val, out float oo)) s.outlineOffset = oo;
+                    if (ve != null && TryParseFloat(val, out float oo)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Offset = oo;
                     break;
                 case "outline-style":
-                    // Outlines rendered via UI Toolkit & WebUICustomOutlineRenderer
+                    if (ve != null) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Style = val;
                     break;
 
                 // Text Spacing & Wrap Engine
@@ -1465,6 +1465,7 @@ namespace WebUIBridge.Runtime.Layout
             string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
             float width = 2f;
+            string style = "solid";
             Color color = Color.clear;
             bool colorFound = false;
 
@@ -1479,12 +1480,21 @@ namespace WebUIBridge.Runtime.Layout
                     color = c;
                     colorFound = true;
                 }
+                else if (IsBorderStyleKeyword(part))
+                {
+                    style = part.ToLowerInvariant();
+                }
             }
 
             if (!colorFound) color = s.color.value.a > 0 ? s.color.value : new Color(0.2f, 0.2f, 0.2f, 1f);
 
-            s.outlineWidth = width;
-            s.outlineColor = color;
+            if (ve != null)
+            {
+                var data = WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve);
+                data.Width = width;
+                data.Style = style;
+                data.Color = color;
+            }
         }
 
         private static void SetStyleOnChildren(VisualElement ve, Action<VisualElement> action)
