@@ -100,18 +100,7 @@ namespace WebUIBridge.POC
 
             // 2. Parse & Cascade CSS
             _styleEngine.ParseStyleSheet(cssContent);
-
-            var styleElems = doc.QuerySelectorAll("style");
-            foreach (var sElem in styleElems)
-            {
-                if (!string.IsNullOrWhiteSpace(sElem.TextContent))
-                {
-                    _styleEngine.ParseStyleSheet(sElem.TextContent);
-                }
-            }
-
             _styleEngine.ApplyStyles(doc, _styleEngine.Rules.ToList());
-            WebUIStyleEngine.ProcessImportsAndFontLinks(cssContent, doc);
 
             // 3. Render VisualElement Tree
             var assetLoader = new ShowcaseAssetLoader(sampleDir);

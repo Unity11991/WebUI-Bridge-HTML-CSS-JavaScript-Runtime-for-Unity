@@ -206,41 +206,29 @@ namespace WebUIBridge.Runtime.Layout
                     if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float op)) s.opacity = op;
                     break;
 
+                case "font-family":
+                    Font? fontAsset = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetFont(val);
+                    if (fontAsset != null && ve != null)
+                    {
+                        ve.style.unityFont = fontAsset;
+                        ve.style.unityFontDefinition = new FontDefinition { font = fontAsset };
+                        foreach (var c in ve.Children())
+                        {
+                            if (c != null)
+                            {
+                                c.style.unityFont = fontAsset;
+                                c.style.unityFontDefinition = new FontDefinition { font = fontAsset };
+                            }
+                        }
+                    }
+                    break;
+
                 case "font-size":
                     if (TryParseLength(val, out Length fs))
                     {
                         s.fontSize = fs;
                         if (ve is Label lFs) lFs.style.fontSize = fs;
                         foreach (var c in ve.Children()) if (c is Label childL) childL.style.fontSize = fs;
-                    }
-                    break;
-
-                case "font-family":
-                    string fontName = val.Trim('\'', '"', ' ');
-                    if (fontName.Contains(",")) fontName = fontName.Split(',')[0].Trim('\'', '"', ' ');
-
-                    Font? font = GetFontFromFamilyName(fontName);
-                    if (font != null)
-                    {
-                        s.unityFont = font;
-                        if (ve != null)
-                        {
-                            ApplyFontToElement(ve, font);
-                        }
-                    }
-                    else if (ve != null)
-                    {
-                        ve.style.unityFontDefinition = StyleKeyword.Null;
-                        foreach (var c in ve.Children()) c.style.unityFontDefinition = StyleKeyword.Null;
-
-                        RegisterElementAwaitingFont(fontName, ve);
-                        DownloadGoogleFontAsync(fontName, downloadedFont =>
-                        {
-                            if (downloadedFont != null && ve != null)
-                            {
-                                NotifyElementsAwaitingFont(fontName, downloadedFont);
-                            }
-                        });
                     }
                     break;
 
@@ -508,211 +496,6 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             return ColorUtility.TryParseHtmlString(clean.StartsWith("#") ? clean : "#" + clean, out color);
-        }
-
-        private static readonly Dictionary<string, Font> _fontCache = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
-
-        public static Font? GetFontFromFamilyName(string fontName)
-        {
-            if (string.IsNullOrWhiteSpace(fontName)) return null;
-
-            string cleanName = fontName.Trim('\'', '"', ' ').Replace("+", " ");
-
-            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null) return cachedFont;
-            if (_fontCache.TryGetValue(cleanName.Replace(" ", ""), out cachedFont) && cachedFont != null) return cachedFont;
-            if (_fontCache.TryGetValue(cleanName.Replace(" ", "+"), out cachedFont) && cachedFont != null) return cachedFont;
-
-            try
-            {
-                string osFontName = cleanName;
-                if (cleanName.Equals("courier", StringComparison.OrdinalIgnoreCase)) osFontName = "Courier New";
-                else if (cleanName.Equals("monospace", StringComparison.OrdinalIgnoreCase)) osFontName = "Consolas";
-                else if (cleanName.Equals("serif", StringComparison.OrdinalIgnoreCase)) osFontName = "Times New Roman";
-                else if (cleanName.Equals("sans-serif", StringComparison.OrdinalIgnoreCase)) osFontName = "Arial";
-
-                Font font = Font.CreateDynamicFontFromOSFont(osFontName, 14);
-                if (font != null)
-                {
-                    _fontCache[cleanName] = font;
-                    return font;
-                }
-            }
-            catch { }
-
-            return null;
-        }
-
-        private static readonly Dictionary<string, List<VisualElement>> _elementsAwaitingFont = new Dictionary<string, List<VisualElement>>(StringComparer.OrdinalIgnoreCase);
-
-        public static void RegisterElementAwaitingFont(string fontName, VisualElement ve)
-        {
-            if (string.IsNullOrWhiteSpace(fontName) || ve == null) return;
-            string clean = fontName.Trim('\'', '"', ' ').Replace("+", " ");
-            if (!_elementsAwaitingFont.TryGetValue(clean, out var list))
-            {
-                list = new List<VisualElement>();
-                _elementsAwaitingFont[clean] = list;
-            }
-            if (!list.Contains(ve)) list.Add(ve);
-        }
-
-        public static void ApplyFontToElement(VisualElement ve, Font font)
-        {
-            if (ve == null || font == null) return;
-            ve.style.unityFont = font;
-            try
-            {
-                ve.style.unityFontDefinition = FontDefinition.FromFont(font);
-            }
-            catch
-            {
-                ve.style.unityFontDefinition = StyleKeyword.Null;
-            }
-
-            foreach (var c in ve.Children())
-            {
-                ApplyFontToElement(c, font);
-            }
-        }
-
-        public static void NotifyElementsAwaitingFont(string fontName, Font font)
-        {
-            if (string.IsNullOrWhiteSpace(fontName) || font == null) return;
-            string clean = fontName.Trim('\'', '"', ' ').Replace("+", " ");
-
-            if (_elementsAwaitingFont.TryGetValue(clean, out var list) && list != null)
-            {
-                foreach (var ve in list)
-                {
-                    if (ve != null)
-                    {
-                        ApplyFontToElement(ve, font);
-                        ve.MarkDirtyRepaint();
-                    }
-                }
-                _elementsAwaitingFont.Remove(clean);
-            }
-        }
-
-        public static async System.Threading.Tasks.Task DownloadAndRegisterFontTtf(string fontFamily, string ttfUrl)
-        {
-            if (string.IsNullOrWhiteSpace(fontFamily) || string.IsNullOrWhiteSpace(ttfUrl)) return;
-            string clean = fontFamily.Trim('\'', '"', ' ').Replace("+", " ");
-
-            if (_fontCache.ContainsKey(clean)) return;
-
-            try
-            {
-                string cacheDir = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "WebUIFonts");
-                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
-                string fontFilePath = System.IO.Path.Combine(cacheDir, clean.Replace(" ", "_") + ".ttf");
-
-                if (!System.IO.File.Exists(fontFilePath))
-                {
-                    using (var www = UnityEngine.Networking.UnityWebRequest.Get(ttfUrl))
-                    {
-                        var op = www.SendWebRequest();
-                        while (!op.isDone) await System.Threading.Tasks.Task.Yield();
-
-                        if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && www.downloadHandler.data != null)
-                        {
-                            System.IO.File.WriteAllBytes(fontFilePath, www.downloadHandler.data);
-                        }
-                    }
-                }
-
-                if (System.IO.File.Exists(fontFilePath))
-                {
-                    var font = new Font(fontFilePath);
-                    if (font != null)
-                    {
-                        _fontCache[clean] = font;
-                        _fontCache[clean.Replace(" ", "")] = font;
-                        _fontCache[clean.Replace(" ", "+")] = font;
-                        NotifyElementsAwaitingFont(clean, font);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                UnityEngine.Debug.LogWarning($"[WebUI Font Register Error] {ex.Message} for font: {fontFamily}");
-            }
-        }
-
-        public static async void DownloadGoogleFontAsync(string fontName, Action<Font?> callback)
-        {
-            if (string.IsNullOrWhiteSpace(fontName) || callback == null) return;
-            string clean = fontName.Trim('\'', '"', ' ');
-
-            if (_fontCache.TryGetValue(clean, out var cachedFont) && cachedFont != null)
-            {
-                callback(cachedFont);
-                return;
-            }
-
-            try
-            {
-                string cacheDir = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "WebUIFonts");
-                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
-                string fontFilePath = System.IO.Path.Combine(cacheDir, clean + ".ttf");
-
-                if (System.IO.File.Exists(fontFilePath))
-                {
-                    var loadedFont = new Font(fontFilePath);
-                    if (loadedFont != null)
-                    {
-                        _fontCache[clean] = loadedFont;
-                        callback(loadedFont);
-                        return;
-                    }
-                }
-
-                string cssUrl = $"https://fonts.googleapis.com/css2?family={Uri.EscapeDataString(clean)}";
-                using (var www = UnityEngine.Networking.UnityWebRequest.Get(cssUrl))
-                {
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
-                    var op = www.SendWebRequest();
-                    while (!op.isDone) await System.Threading.Tasks.Task.Yield();
-
-                    if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
-                    {
-                        string cssText = www.downloadHandler.text;
-                        int urlIdx = cssText.IndexOf("url(");
-                        if (urlIdx != -1)
-                        {
-                            int start = urlIdx + 4;
-                            int end = cssText.IndexOf(')', start);
-                            if (end > start)
-                            {
-                                string ttfUrl = cssText.Substring(start, end - start).Trim('\'', '"');
-                                using (var ttfWww = UnityEngine.Networking.UnityWebRequest.Get(ttfUrl))
-                                {
-                                    var ttfOp = ttfWww.SendWebRequest();
-                                    while (!ttfOp.isDone) await System.Threading.Tasks.Task.Yield();
-
-                                    if (ttfWww.result == UnityEngine.Networking.UnityWebRequest.Result.Success && ttfWww.downloadHandler.data != null)
-                                    {
-                                        System.IO.File.WriteAllBytes(fontFilePath, ttfWww.downloadHandler.data);
-                                        var font = new Font(fontFilePath);
-                                        if (font != null)
-                                        {
-                                            _fontCache[clean] = font;
-                                            callback(font);
-                                            return;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                UnityEngine.Debug.LogWarning($"[WebUI Google Font Warning] Could not fetch Google Font '{fontName}': {ex.Message}");
-            }
-
-            callback(null);
         }
 
         public static Texture2D? GenerateLinearGradientTexture(string gradientStr, int width = 256, int height = 256)

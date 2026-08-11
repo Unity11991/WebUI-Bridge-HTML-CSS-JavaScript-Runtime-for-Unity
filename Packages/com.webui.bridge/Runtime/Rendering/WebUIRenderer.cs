@@ -44,37 +44,18 @@ namespace WebUIBridge.Runtime.Rendering
             return rootVe;
         }
 
-        private static readonly HashSet<string> NonVisualTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "script", "style", "link", "head", "meta", "title"
-        };
-
         public VisualElement RenderNode(Node node, IWebUIStyleEngine? styleEngine = null, IWebUIAssetLoader? assetLoader = null)
         {
             if (node == null) return new VisualElement();
 
             VisualElement ve;
 
-            if (node is Element elem && NonVisualTags.Contains(elem.TagName))
+            if (node is Element elem)
             {
-                ve = new VisualElement();
-                ve.style.display = DisplayStyle.None;
-                _nodeToVeMap[node] = ve;
-                _veToNodeMap[ve] = node;
-                elem.BoundVisualElement = ve;
-                return ve;
+                ve = CreateVisualElementForElement(elem, styleEngine, assetLoader);
             }
             else if (node is TextNode textNode)
             {
-                if (node.ParentNode is Element parentElem && NonVisualTags.Contains(parentElem.TagName))
-                {
-                    ve = new VisualElement();
-                    ve.style.display = DisplayStyle.None;
-                    _nodeToVeMap[node] = ve;
-                    _veToNodeMap[ve] = node;
-                    return ve;
-                }
-
                 if (string.IsNullOrWhiteSpace(textNode.Data))
                 {
                     ve = new VisualElement();
@@ -85,10 +66,6 @@ namespace WebUIBridge.Runtime.Rendering
                     label.style.unityFontStyleAndWeight = FontStyle.Bold;
                     ve = label;
                 }
-            }
-            else if (node is Element elem2)
-            {
-                ve = CreateVisualElementForElement(elem2, styleEngine, assetLoader);
             }
             else
             {
@@ -252,6 +229,22 @@ namespace WebUIBridge.Runtime.Rendering
                     uToggle.value = elem.HasAttribute("checked") || elem.GetAttribute("value")?.ToLowerInvariant() == "true";
                     uToggle.style.marginBottom = 6;
                     ve = uToggle;
+                    break;
+
+                case "link":
+                    string rel = elem.GetAttribute("rel");
+                    string href = elem.GetAttribute("href");
+                    if (rel != null && rel.Equals("stylesheet", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(href))
+                    {
+                        if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                        {
+                            WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(href, loadedFonts =>
+                            {
+                                if (styleEngine != null) styleEngine.MarkDirty();
+                            });
+                        }
+                    }
+                    ve = new VisualElement();
                     break;
 
                 case "unity-scrollview":

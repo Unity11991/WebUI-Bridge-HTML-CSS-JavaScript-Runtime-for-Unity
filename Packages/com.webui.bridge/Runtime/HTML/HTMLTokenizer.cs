@@ -116,7 +116,7 @@ namespace WebUIBridge.Runtime.HTML
                 _pos++;
             }
 
-            string tagName = _source.Substring(nameStart, _pos - nameStart).Trim('"', '\'', ' ', '<', '>');
+            string tagName = _source.Substring(nameStart, _pos - nameStart);
             var token = new HTMLToken
             {
                 Type = isEndTag ? HTMLTokenType.EndTag : HTMLTokenType.StartTag,

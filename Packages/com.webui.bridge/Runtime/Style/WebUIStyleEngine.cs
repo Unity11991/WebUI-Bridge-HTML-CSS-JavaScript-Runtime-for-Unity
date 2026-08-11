@@ -27,111 +27,24 @@ namespace WebUIBridge.Runtime.Style
             {
                 _keyframes[kvp.Key] = kvp.Value;
             }
-            IsDirty = true;
 
-            ProcessImportsAndFontLinks(cssSource);
-        }
-
-        public static async void ProcessImportsAndFontLinks(string cssSource, Document? doc = null, Action? onComplete = null)
-        {
-            var urlsToFetch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (!string.IsNullOrWhiteSpace(cssSource))
+            if (cssSource.Contains("@import"))
             {
-                var matches = System.Text.RegularExpressions.Regex.Matches(cssSource, @"@import\s+(?:url\(['""]?([^'""\)]+)['""]?\)|['""]([^'"";]+)['""]);", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                foreach (System.Text.RegularExpressions.Match m in matches)
+                var matches = System.Text.RegularExpressions.Regex.Matches(cssSource, @"@import\s+(?:url\(['""]?([^'""]+)['""]?\)|['""]([^'""]+)['""]\);?");
+                foreach (System.Text.RegularExpressions.Match match in matches)
                 {
-                    string url = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-                    if (!string.IsNullOrWhiteSpace(url)) urlsToFetch.Add(url);
-                }
-            }
-
-            if (doc != null)
-            {
-                ScanNodeForStyleAndLinks(doc.DocumentElement ?? doc.Body, urlsToFetch);
-            }
-
-            foreach (var url in urlsToFetch)
-            {
-                if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    await FetchAndRegisterExternalCssFont(url);
-                }
-            }
-
-            onComplete?.Invoke();
-        }
-
-        private static void ScanNodeForStyleAndLinks(Node node, HashSet<string> urls)
-        {
-            if (node is Element elem)
-            {
-                if (elem.TagName.Equals("link", StringComparison.OrdinalIgnoreCase))
-                {
-                    string href = elem.GetAttribute("href");
-                    string rel = elem.GetAttribute("rel");
-                    if (!string.IsNullOrEmpty(href) && (string.IsNullOrEmpty(rel) || rel.Equals("stylesheet", StringComparison.OrdinalIgnoreCase)))
+                    string importUrl = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+                    if (!string.IsNullOrEmpty(importUrl) && (importUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || importUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
                     {
-                        urls.Add(href);
-                    }
-                }
-                else if (elem.TagName.Equals("style", StringComparison.OrdinalIgnoreCase))
-                {
-                    string inlineCss = elem.TextContent;
-                    var matches = System.Text.RegularExpressions.Regex.Matches(inlineCss, @"@import\s+(?:url\(['""]?([^'""\)]+)['""]?\)|['""]([^'"";]+)['""]);", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                    foreach (System.Text.RegularExpressions.Match m in matches)
-                    {
-                        string url = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-                        if (!string.IsNullOrWhiteSpace(url)) urls.Add(url);
-                    }
-                }
-
-                foreach (var child in elem.ChildNodes)
-                {
-                    ScanNodeForStyleAndLinks(child, urls);
-                }
-            }
-        }
-
-        public static async System.Threading.Tasks.Task FetchAndRegisterExternalCssFont(string url)
-        {
-            try
-            {
-                using (var www = UnityEngine.Networking.UnityWebRequest.Get(url))
-                {
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
-                    var op = www.SendWebRequest();
-                    while (!op.isDone) await System.Threading.Tasks.Task.Yield();
-
-                    if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
-                    {
-                        string cssText = www.downloadHandler.text;
-
-                        var fontFaceMatches = System.Text.RegularExpressions.Regex.Matches(cssText, @"@font-face\s*\{([^}]+)\}", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                        foreach (System.Text.RegularExpressions.Match ff in fontFaceMatches)
+                        WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl, loadedFonts =>
                         {
-                            string body = ff.Groups[1].Value;
-                            string family = "";
-                            string ttfUrl = "";
-
-                            var famMatch = System.Text.RegularExpressions.Regex.Match(body, @"font-family\s*:\s*['""]?([^'"";]+)['""]?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                            if (famMatch.Success) family = famMatch.Groups[1].Value.Trim();
-
-                            var srcMatch = System.Text.RegularExpressions.Regex.Match(body, @"url\(['""]?([^'""\)]+)['""]?\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                            if (srcMatch.Success) ttfUrl = srcMatch.Groups[1].Value.Trim();
-
-                            if (!string.IsNullOrEmpty(family) && !string.IsNullOrEmpty(ttfUrl))
-                            {
-                                await Layout.WebUILayoutEngine.DownloadAndRegisterFontTtf(family, ttfUrl);
-                            }
-                        }
+                            IsDirty = true;
+                        });
                     }
                 }
             }
-            catch (Exception ex)
-            {
-                UnityEngine.Debug.LogWarning($"[WebUI Font Fetch Error] {ex.Message} for URL: {url}");
-            }
+
+            IsDirty = true;
         }
 
         public void ApplyStyles(Document doc, List<CSSRule> rules)
