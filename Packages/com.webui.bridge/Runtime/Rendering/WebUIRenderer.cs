@@ -83,9 +83,9 @@ namespace WebUIBridge.Runtime.Rendering
             bool isTextLeafControl = ve is Label || ve is Button;
             foreach (var child in node.ChildNodes)
             {
-                if (isTextLeafControl && child is TextNode)
+                if (isTextLeafControl && (child is TextNode || (child is Element childElem && childElem.TagName.Equals("br", StringComparison.OrdinalIgnoreCase))))
                 {
-                    continue; // Text is already set on the parent Label/Button
+                    continue; // Text & line breaks are already formatted in the parent Label/Button text
                 }
 
                 var childVe = RenderNode(child, styleEngine, assetLoader);
@@ -106,14 +106,14 @@ namespace WebUIBridge.Runtime.Rendering
             switch (tag)
             {
                 case "button":
-                    if (elem.ChildNodes.Count > 0 && !elem.ChildNodes.TrueForAll(c => c is TextNode))
+                    if (elem.ChildNodes.Count > 0 && !elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && childEl.TagName.Equals("br", StringComparison.OrdinalIgnoreCase))))
                     {
                         ve = new VisualElement();
                     }
                     else
                     {
                         var btn = new Button();
-                        btn.text = elem.TextContent;
+                        btn.text = GetFormattedTextContent(elem);
                         ve = btn;
                     }
                     break;
@@ -124,7 +124,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h4":
                 case "h5":
                 case "h6":
-                    var heading = new Label(elem.TextContent);
+                    var heading = new Label(GetFormattedTextContent(elem));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
                     heading.style.marginBottom = 6;
                     if (tag == "h1") heading.style.fontSize = 24;
@@ -137,7 +137,7 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "a":
-                    var aLabel = new Label(elem.TextContent);
+                    var aLabel = new Label(GetFormattedTextContent(elem));
                     aLabel.style.fontSize = 14;
                     aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
                     ve = aLabel;
@@ -146,7 +146,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "p":
                 case "span":
                 case "label":
-                    var label = new Label(elem.TextContent);
+                    var label = new Label(GetFormattedTextContent(elem));
                     label.style.fontSize = 14;
                     ve = label;
                     break;
@@ -368,6 +368,33 @@ namespace WebUIBridge.Runtime.Rendering
 
             ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
             return ve;
+        }
+
+        private string GetFormattedTextContent(Element elem)
+        {
+            if (elem == null) return string.Empty;
+            if (elem.ChildNodes.Count == 0) return elem.TextContent;
+
+            var sb = new System.Text.StringBuilder();
+            foreach (var node in elem.ChildNodes)
+            {
+                if (node is TextNode textNode)
+                {
+                    sb.Append(textNode.Text);
+                }
+                else if (node is Element childElem)
+                {
+                    if (childElem.TagName.Equals("br", StringComparison.OrdinalIgnoreCase))
+                    {
+                        sb.AppendLine();
+                    }
+                    else
+                    {
+                        sb.Append(GetFormattedTextContent(childElem));
+                    }
+                }
+            }
+            return sb.ToString();
         }
 
         private void ApplyComputedStylesToVisualElement(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine)
