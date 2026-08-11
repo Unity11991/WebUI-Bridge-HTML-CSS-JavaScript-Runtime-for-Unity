@@ -276,16 +276,6 @@ namespace WebUIBridge.Runtime.JavaScript
             }
         }
 
-        public string value
-        {
-            get => Element.GetAttribute("value") ?? "";
-            set
-            {
-                Element.SetAttribute("value", value);
-                Element.UpdateBoundVisualElementText(value);
-            }
-        }
-
         public bool contains(ElementJSProxy target)
         {
             if (target == null || target.Element == null) return false;
