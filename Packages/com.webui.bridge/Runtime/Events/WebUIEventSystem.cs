@@ -173,6 +173,22 @@ namespace WebUIBridge.Runtime.Events
                     {
                         var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = node };
                         DispatchEvent(evt);
+
+                        Element? curElem = elem;
+                        while (curElem != null)
+                        {
+                            if (curElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string href = curElem.GetAttribute("href");
+                                if (!string.IsNullOrEmpty(href))
+                                {
+                                    UnityEngine.Debug.Log($"[WebUI Link Clicked] Opening URL: {href}");
+                                    UnityEngine.Application.OpenURL(href);
+                                    break;
+                                }
+                            }
+                            curElem = curElem.ParentElement;
+                        }
                     });
                     ve.RegisterCallback<FocusEvent>(e => { elem.IsFocused = true; elem.MarkStyleDirty(); });
                     ve.RegisterCallback<BlurEvent>(e => { elem.IsFocused = false; elem.MarkStyleDirty(); });

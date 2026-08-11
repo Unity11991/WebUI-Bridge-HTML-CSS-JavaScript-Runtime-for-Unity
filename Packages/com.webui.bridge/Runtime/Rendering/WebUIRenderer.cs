@@ -136,6 +136,13 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = heading;
                     break;
 
+                case "a":
+                    var aLabel = new Label(elem.TextContent);
+                    aLabel.style.fontSize = 14;
+                    aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
+                    ve = aLabel;
+                    break;
+
                 case "p":
                 case "span":
                 case "label":
