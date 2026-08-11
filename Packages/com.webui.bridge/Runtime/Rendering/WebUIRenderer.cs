@@ -44,18 +44,37 @@ namespace WebUIBridge.Runtime.Rendering
             return rootVe;
         }
 
+        private static readonly HashSet<string> NonVisualTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "script", "style", "link", "head", "meta", "title"
+        };
+
         public VisualElement RenderNode(Node node, IWebUIStyleEngine? styleEngine = null, IWebUIAssetLoader? assetLoader = null)
         {
             if (node == null) return new VisualElement();
 
             VisualElement ve;
 
-            if (node is Element elem)
+            if (node is Element elem && NonVisualTags.Contains(elem.TagName))
             {
-                ve = CreateVisualElementForElement(elem, styleEngine, assetLoader);
+                ve = new VisualElement();
+                ve.style.display = DisplayStyle.None;
+                _nodeToVeMap[node] = ve;
+                _veToNodeMap[ve] = node;
+                elem.BoundVisualElement = ve;
+                return ve;
             }
             else if (node is TextNode textNode)
             {
+                if (node.ParentNode is Element parentElem && NonVisualTags.Contains(parentElem.TagName))
+                {
+                    ve = new VisualElement();
+                    ve.style.display = DisplayStyle.None;
+                    _nodeToVeMap[node] = ve;
+                    _veToNodeMap[ve] = node;
+                    return ve;
+                }
+
                 if (string.IsNullOrWhiteSpace(textNode.Data))
                 {
                     ve = new VisualElement();
@@ -66,6 +85,10 @@ namespace WebUIBridge.Runtime.Rendering
                     label.style.unityFontStyleAndWeight = FontStyle.Bold;
                     ve = label;
                 }
+            }
+            else if (node is Element elem2)
+            {
+                ve = CreateVisualElementForElement(elem2, styleEngine, assetLoader);
             }
             else
             {
