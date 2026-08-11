@@ -399,7 +399,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "style":
                     if (styleEngine != null && !string.IsNullOrWhiteSpace(elem.TextContent))
                     {
-                        styleEngine.AddStyleSheet(elem.TextContent);
+                        styleEngine.ParseStyleSheet(elem.TextContent);
                     }
                     var sVe = new VisualElement();
                     sVe.style.display = DisplayStyle.None;
