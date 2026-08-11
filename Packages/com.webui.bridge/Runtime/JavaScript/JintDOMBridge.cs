@@ -450,6 +450,12 @@ namespace WebUIBridge.Runtime.JavaScript
                 };
                 if (!document.documentElement) { document.documentElement = document.body || { style: { fontSize: '16px' } }; }
             ");
+
+            var allElements = _document.QuerySelectorAll("*");
+            foreach (var el in allElements)
+            {
+                WrapElement(el);
+            }
         }
 
         public ElementJSProxy WrapElement(Element elem)
@@ -460,9 +466,40 @@ namespace WebUIBridge.Runtime.JavaScript
             {
                 proxy = new ElementJSProxy(elem, _engine, _eventSystem);
                 _proxyMap[elem] = proxy;
+
+                RegisterInlineEventAttributes(elem);
             }
 
             return proxy;
+        }
+
+        private void RegisterInlineEventAttributes(Element elem)
+        {
+            if (elem == null || _eventSystem == null) return;
+
+            string[] events = new[] { "click", "change", "input", "submit", "mouseenter", "mouseleave" };
+            foreach (var evtName in events)
+            {
+                string attrName = "on" + evtName;
+                if (elem.HasAttribute(attrName))
+                {
+                    string script = elem.GetAttribute(attrName);
+                    if (!string.IsNullOrWhiteSpace(script))
+                    {
+                        _eventSystem.AddEventListener(elem, evtName, new Action<DOMEvent>(evt =>
+                        {
+                            try
+                            {
+                                _engine.Execute(script);
+                            }
+                            catch (Exception ex)
+                            {
+                                UnityEngine.Debug.LogError($"[Jint Inline Event Error] Exception executing '{attrName}' script \"{script}\": {ex.Message}");
+                            }
+                        }));
+                    }
+                }
+            }
         }
     }
 }
