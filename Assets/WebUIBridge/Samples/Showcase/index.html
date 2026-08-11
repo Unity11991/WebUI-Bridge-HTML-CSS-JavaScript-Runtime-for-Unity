@@ -28,65 +28,10 @@
 <body style="padding: 20px; background-color: #0f172a; color: #ffffff;">
 
     <h1>WebUI Bridge Comprehensive Feature Showcase</h1>
-
-    <!-- HTML Tables Showcase -->
-    <div class="custom-card">
-        <h2>HTML Tables Showcase</h2>
-        <p>Complete support for <code>&lt;table&gt;</code>, <code>&lt;thead&gt;</code>, <code>&lt;tbody&gt;</code>,
-            <code>&lt;tfoot&gt;</code>, <code>&lt;tr&gt;</code>, <code>&lt;th&gt;</code>, <code>&lt;td&gt;</code>,
-            <code>colspan</code>, and <code>&lt;colgroup&gt;</code>.
-        </p>
-
-        <table>
-            <colgroup>
-                <col width="160px">
-                <col width="220px">
-                <col width="140px">
-                <col width="140px">
-            </colgroup>
-            <thead>
-                <tr>
-                    <th>Item ID</th>
-                    <th>Product Name</th>
-                    <th>Category</th>
-                    <th>Price ($)</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>#PRD-101</td>
-                    <td>Unity WebUI Bridge Engine</td>
-                    <td>Plugin</td>
-                    <td>$49.99</td>
-                </tr>
-                <tr>
-                    <td>#PRD-102</td>
-                    <td>HTML-CSS Authoring Suite</td>
-                    <td>Runtime</td>
-                    <td>$79.00</td>
-                </tr>
-                <tr>
-                    <td>#PRD-103</td>
-                    <td>UI Toolkit Styling SDK</td>
-                    <td>Asset</td>
-                    <td>$29.50</td>
-                </tr>
-                <tr>
-                    <td colspan="3"><b>Subtotal Summary (Colspan=3)</b></td>
-                    <td><b>$158.49</b></td>
-                </tr>
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="3"><b>Grand Total</b></td>
-                    <td><b>$158.49</b></td>
-                </tr>
-            </tfoot>
-        </table>
     <!-- HTML Lists Showcase -->
     <div class="custom-card">
         <h2>HTML Lists Showcase</h2>
-        
+
         <h3>Unordered List (&lt;ul&gt;)</h3>
         <ul>
             <li>HTML5 Semantic Parsing Engine</li>
@@ -108,6 +53,28 @@
             <dt>WebUI Bridge</dt>
             <dd>High-performance HTML, CSS, and JS runtime authoring suite for Unity.</dd>
         </dl>
+    <!-- HTML Block and Inline Elements Showcase -->
+    <div class="custom-card">
+        <h2>HTML Block and Inline Elements Showcase</h2>
+
+        <!-- Block Elements Container -->
+        <article style="background-color: #0f172a; padding: 12px; border-radius: 6px; margin-bottom: 12px;">
+            <header>
+                <h3 style="color: #38bdf8; margin: 0;">&lt;header&gt; Block Header Element</h3>
+            </header>
+
+            <section style="margin-top: 8px;">
+                <p>This paragraph is inside a <code>&lt;section&gt;</code> block element. <span style="background-color: #3b82f6; padding: 2px 6px; border-radius: 4px; color: #ffffff;">&lt;span&gt; is an Inline Container</span> highlighting text inline.</p>
+            </section>
+
+            <aside style="background-color: #1e293b; padding: 8px; border-left: 3px solid #38bdf8; margin-top: 8px;">
+                <p style="margin: 0; font-size: 14px;"><strong>&lt;aside&gt; Sidebar Block:</strong> Timestamped at <time>15:58:00</time> with <big>&lt;big&gt; Text</big> and <tt>&lt;tt&gt; Monospace &lt;/tt&gt;</p>
+            </aside>
+
+            <footer>
+                <p style="font-size: 12px; color: #94a3b8; margin-top: 8px;">&lt;footer&gt; Block Footer Element</p>
+            </footer>
+        </article>
     </div>
 
 </body>

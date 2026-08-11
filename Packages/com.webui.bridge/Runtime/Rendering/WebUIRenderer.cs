@@ -666,11 +666,30 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = liBox;
                     break;
 
+                case "article":
+                case "aside":
+                case "header":
+                case "footer":
+                case "main":
+                case "nav":
+                case "section":
+                case "figure":
+                case "figcaption":
+                case "fieldset":
                 case "div":
                 case "form":
-                default:
                     ve = new VisualElement();
                     ve.style.flexDirection = FlexDirection.Column;
+                    break;
+
+                case "span":
+                    ve = new VisualElement();
+                    ve.style.flexDirection = FlexDirection.Row;
+                    break;
+
+                default:
+                    ve = new VisualElement();
+                    ve.style.flexDirection = IsBlockElement(elem.TagName) ? FlexDirection.Column : FlexDirection.Row;
                     break;
             }
 
@@ -699,6 +718,31 @@ namespace WebUIBridge.Runtime.Rendering
 
             ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
             return ve;
+        }
+
+        private static bool IsBlockElement(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            string t = tag.ToLowerInvariant();
+            return t == "address" || t == "article" || t == "aside" || t == "blockquote" || t == "canvas" ||
+                   t == "dd" || t == "div" || t == "dl" || t == "dt" || t == "fieldset" || t == "figcaption" ||
+                   t == "figure" || t == "footer" || t == "form" || t == "h1" || t == "h2" || t == "h3" ||
+                   t == "h4" || t == "h5" || t == "h6" || t == "header" || t == "hr" || t == "li" ||
+                   t == "main" || t == "nav" || t == "noscript" || t == "ol" || t == "p" || t == "pre" ||
+                   t == "section" || t == "table" || t == "tfoot" || t == "thead" || t == "tbody" || t == "tr" ||
+                   t == "ul" || t == "video";
+        }
+
+        private static bool IsInlineElement(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            string t = tag.ToLowerInvariant();
+            return t == "a" || t == "abbr" || t == "acronym" || t == "b" || t == "bdo" || t == "big" ||
+                   t == "br" || t == "button" || t == "cite" || t == "code" || t == "dfn" || t == "em" ||
+                   t == "i" || t == "img" || t == "input" || t == "kbd" || t == "label" || t == "map" ||
+                   t == "object" || t == "output" || t == "q" || t == "samp" || t == "script" || t == "select" ||
+                   t == "small" || t == "span" || t == "strong" || t == "sub" || t == "sup" || t == "textarea" ||
+                   t == "time" || t == "tt" || t == "var";
         }
 
         private static bool IsHiddenElement(string tag)
@@ -730,7 +774,8 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "ins" || t == "u" || t == "sub" || t == "sup" ||
                    t == "abbr" || t == "address" || t == "bdo" || t == "blockquote" ||
                    t == "cite" || t == "q" || t == "code" || t == "kbd" ||
-                   t == "samp" || t == "var" || t == "pre" || t == "span";
+                   t == "samp" || t == "var" || t == "pre" || t == "span" ||
+                   t == "acronym" || t == "big" || t == "dfn" || t == "time" || t == "tt";
         }
 
         private string GetFormattedTextContent(Element elem)
@@ -775,11 +820,14 @@ namespace WebUIBridge.Runtime.Rendering
                 case "em":
                 case "cite":
                 case "address":
+                case "dfn":
                     return $"<i>{content}</i>";
-                case "mark":
-                    return $"<color=#fde047>{content}</color>";
+                case "big":
+                    return $"<size=120%>{content}</size>";
                 case "small":
                     return $"<size=80%>{content}</size>";
+                case "mark":
+                    return $"<color=#fde047>{content}</color>";
                 case "del":
                 case "s":
                     return $"<s>{content}</s>";
@@ -794,6 +842,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "kbd":
                 case "samp":
                 case "var":
+                case "tt":
                     return $"<color=#38bdf8>{content}</color>";
                 case "blockquote":
                     return $"\n\"{content}\"\n";
