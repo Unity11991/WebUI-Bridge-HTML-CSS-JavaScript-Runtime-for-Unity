@@ -59,6 +59,57 @@ namespace WebUIBridge.Runtime.Fonts
             return GetDefaultBuiltinFont();
         }
 
+        public static Font? GetFontOrDownload(string fontFamilyName, Action<Font?>? onFontLoaded = null)
+        {
+            if (string.IsNullOrWhiteSpace(fontFamilyName)) return GetDefaultBuiltinFont();
+
+            string cleanName = ExtractPrimaryFontName(fontFamilyName);
+
+            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null)
+            {
+                return cachedFont;
+            }
+
+            if (_fontAliasMap.TryGetValue(cleanName, out var aliasName))
+            {
+                if (_fontCache.TryGetValue(aliasName, out var aliasFont) && aliasFont != null)
+                {
+                    return aliasFont;
+                }
+                cleanName = aliasName;
+            }
+
+            try
+            {
+                Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
+                if (osFont != null && osFont.fontNames != null && osFont.fontNames.Length > 0)
+                {
+                    _fontCache[cleanName] = osFont;
+                    return osFont;
+                }
+            }
+            catch { }
+
+            // Trigger Google Font Auto-Download in background
+            DownloadGoogleFontByName(cleanName, onFontLoaded);
+
+            return GetDefaultBuiltinFont();
+        }
+
+        public static async void DownloadGoogleFontByName(string fontName, Action<Font?>? callback)
+        {
+            if (string.IsNullOrWhiteSpace(fontName)) return;
+
+            string url = $"https://fonts.googleapis.com/css2?family={fontName.Trim().Replace(" ", "+")}:wght@400;600;700&display=swap";
+            LoadGoogleFontCss(url, loadedFonts =>
+            {
+                if (loadedFonts != null && loadedFonts.TryGetValue(fontName, out var font) && font != null)
+                {
+                    callback?.Invoke(font);
+                }
+            });
+        }
+
         public static Font? GetDefaultBuiltinFont()
         {
             if (_fontCache.TryGetValue("Default", out var cachedDefault) && cachedDefault != null)
