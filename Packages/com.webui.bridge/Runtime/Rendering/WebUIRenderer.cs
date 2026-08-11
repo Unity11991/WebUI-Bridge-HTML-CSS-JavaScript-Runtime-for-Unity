@@ -1276,6 +1276,19 @@ namespace WebUIBridge.Runtime.Rendering
                     isItalic = true;
                 }
 
+                string textTransform = decl.GetPropertyValue("text-transform");
+                if (!string.IsNullOrEmpty(textTransform))
+                {
+                    formatted = ApplyTextTransform(formatted, textTransform);
+                }
+
+                string textDec = decl.GetPropertyValue("text-decoration");
+                if (string.IsNullOrEmpty(textDec)) textDec = decl.GetPropertyValue("text-decoration-line");
+                if (!string.IsNullOrEmpty(textDec))
+                {
+                    formatted = ApplyTextDecoration(formatted, textDec);
+                }
+
                 string fontSz = decl.GetPropertyValue("font-size");
                 if (!string.IsNullOrEmpty(fontSz))
                 {
@@ -1312,6 +1325,35 @@ namespace WebUIBridge.Runtime.Rendering
             }
 
             return formatted;
+        }
+
+        private static string ApplyTextTransform(string content, string textTransform)
+        {
+            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(textTransform)) return content;
+            textTransform = textTransform.ToLowerInvariant().Trim();
+            if (textTransform == "uppercase") return content.ToUpperInvariant();
+            if (textTransform == "lowercase") return content.ToLowerInvariant();
+            if (textTransform == "capitalize")
+            {
+                var ti = System.Globalization.CultureInfo.InvariantCulture.TextInfo;
+                return ti.ToTitleCase(content);
+            }
+            return content;
+        }
+
+        private static string ApplyTextDecoration(string content, string decoration)
+        {
+            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(decoration)) return content;
+            decoration = decoration.ToLowerInvariant().Trim();
+            if (decoration.Contains("underline") && !content.Contains("<u>"))
+            {
+                content = $"<u>{content}</u>";
+            }
+            if ((decoration.Contains("line-through") || decoration.Contains("strikethrough")) && !content.Contains("<s>"))
+            {
+                content = $"<s>{content}</s>";
+            }
+            return content;
         }
 
         private string WrapRichText(string tag, string content)

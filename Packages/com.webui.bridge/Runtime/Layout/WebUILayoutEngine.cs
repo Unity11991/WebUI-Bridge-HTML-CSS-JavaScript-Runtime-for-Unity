@@ -485,6 +485,50 @@ namespace WebUIBridge.Runtime.Layout
                     if (TryParseFloat(val, out float blw)) s.borderLeftWidth = blw;
                     break;
 
+                // Outline Engine
+                case "outline":
+                    ApplyOutlineShorthand(s, val, ve);
+                    break;
+                case "outline-color":
+                    if (ParseColor(val, out Color oc)) s.outlineColor = oc;
+                    break;
+                case "outline-width":
+                    if (TryParseFloat(val, out float ow)) s.outlineWidth = ow;
+                    break;
+                case "outline-offset":
+                    if (TryParseFloat(val, out float oo)) s.outlineOffset = oo;
+                    break;
+                case "outline-style":
+                    // Outlines rendered via UI Toolkit & WebUICustomOutlineRenderer
+                    break;
+
+                // Text Spacing & Wrap Engine
+                case "letter-spacing":
+                    if (TryParseLength(val, out Length ls))
+                    {
+                        s.letterSpacing = ls;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.letterSpacing = ls);
+                    }
+                    break;
+                case "word-spacing":
+                    if (TryParseLength(val, out Length ws))
+                    {
+                        s.wordSpacing = ws;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.wordSpacing = ws);
+                    }
+                    break;
+                case "white-space":
+                    if (val == "nowrap") s.whiteSpace = WhiteSpace.NoWrap;
+                    else if (val == "normal" || val == "pre" || val == "pre-wrap" || val == "pre-line") s.whiteSpace = WhiteSpace.Normal;
+                    break;
+                case "line-height":
+                    if (TryParseFloat(val, out float lh))
+                    {
+                        s.unityParagraphSpacing = lh;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.unityParagraphSpacing = lh);
+                    }
+                    break;
+
                 case "transition-duration":
                     if (val.EndsWith("s"))
                     {
@@ -1413,6 +1457,47 @@ namespace WebUIBridge.Runtime.Layout
             return kw == "solid" || kw == "dotted" || kw == "dashed" || kw == "double" ||
                    kw == "groove" || kw == "ridge" || kw == "inset" || kw == "outset" ||
                    kw == "none" || kw == "hidden";
+        }
+
+        private static void ApplyOutlineShorthand(IStyle s, string val, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            float width = 2f;
+            Color color = Color.clear;
+            bool colorFound = false;
+
+            foreach (var part in parts)
+            {
+                if (TryParseFloat(part, out float w))
+                {
+                    width = w;
+                }
+                else if (ParseColor(part, out Color c))
+                {
+                    color = c;
+                    colorFound = true;
+                }
+            }
+
+            if (!colorFound) color = s.color.value.a > 0 ? s.color.value : new Color(0.2f, 0.2f, 0.2f, 1f);
+
+            s.outlineWidth = width;
+            s.outlineColor = color;
+        }
+
+        private static void SetStyleOnChildren(VisualElement ve, Action<VisualElement> action)
+        {
+            if (ve == null || action == null) return;
+            foreach (var child in ve.Children())
+            {
+                if (child != null)
+                {
+                    action(child);
+                    SetStyleOnChildren(child, action);
+                }
+            }
         }
 
         private static Color GetEffectiveBorderColor(IStyle s, string side)
