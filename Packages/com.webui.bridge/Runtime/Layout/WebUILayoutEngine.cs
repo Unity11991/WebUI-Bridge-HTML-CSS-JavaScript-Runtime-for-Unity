@@ -234,6 +234,23 @@ namespace WebUIBridge.Runtime.Layout
                             }
                         }
                     }
+                    else if (ve != null)
+                    {
+                        DownloadGoogleFontAsync(fontName, downloadedFont =>
+                        {
+                            if (downloadedFont != null && ve != null)
+                            {
+                                ve.style.unityFont = downloadedFont;
+                                ve.style.unityFontDefinition = FontDefinition.FromFont(downloadedFont);
+                                foreach (var c in ve.Children())
+                                {
+                                    c.style.unityFont = downloadedFont;
+                                    c.style.unityFontDefinition = FontDefinition.FromFont(downloadedFont);
+                                }
+                                ve.MarkDirtyRepaint();
+                            }
+                        });
+                    }
                     break;
 
                 case "text-shadow":
@@ -533,6 +550,82 @@ namespace WebUIBridge.Runtime.Layout
             catch { }
 
             return null;
+        }
+
+        public static async void DownloadGoogleFontAsync(string fontName, Action<Font?> callback)
+        {
+            if (string.IsNullOrWhiteSpace(fontName) || callback == null) return;
+            string clean = fontName.Trim('\'', '"', ' ');
+
+            if (_fontCache.TryGetValue(clean, out var cachedFont) && cachedFont != null)
+            {
+                callback(cachedFont);
+                return;
+            }
+
+            try
+            {
+                string cacheDir = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "WebUIFonts");
+                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+                string fontFilePath = System.IO.Path.Combine(cacheDir, clean + ".ttf");
+
+                if (System.IO.File.Exists(fontFilePath))
+                {
+                    var loadedFont = new Font(fontFilePath);
+                    if (loadedFont != null)
+                    {
+                        _fontCache[clean] = loadedFont;
+                        callback(loadedFont);
+                        return;
+                    }
+                }
+
+                string cssUrl = $"https://fonts.googleapis.com/css2?family={Uri.EscapeDataString(clean)}";
+                using (var www = UnityEngine.Networking.UnityWebRequest.Get(cssUrl))
+                {
+                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                    var op = www.SendWebRequest();
+                    while (!op.isDone) await System.Threading.Tasks.Task.Yield();
+
+                    if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && !string.IsNullOrEmpty(www.downloadHandler.text))
+                    {
+                        string cssText = www.downloadHandler.text;
+                        int urlIdx = cssText.IndexOf("url(");
+                        if (urlIdx != -1)
+                        {
+                            int start = urlIdx + 4;
+                            int end = cssText.IndexOf(')', start);
+                            if (end > start)
+                            {
+                                string ttfUrl = cssText.Substring(start, end - start).Trim('\'', '"');
+                                using (var ttfWww = UnityEngine.Networking.UnityWebRequest.Get(ttfUrl))
+                                {
+                                    var ttfOp = ttfWww.SendWebRequest();
+                                    while (!ttfOp.isDone) await System.Threading.Tasks.Task.Yield();
+
+                                    if (ttfWww.result == UnityEngine.Networking.UnityWebRequest.Result.Success && ttfWww.downloadHandler.data != null)
+                                    {
+                                        System.IO.File.WriteAllBytes(fontFilePath, ttfWww.downloadHandler.data);
+                                        var font = new Font(fontFilePath);
+                                        if (font != null)
+                                        {
+                                            _fontCache[clean] = font;
+                                            callback(font);
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[WebUI Google Font Warning] Could not fetch Google Font '{fontName}': {ex.Message}");
+            }
+
+            callback(null);
         }
 
         public static Texture2D? GenerateLinearGradientTexture(string gradientStr, int width = 256, int height = 256)
