@@ -171,7 +171,6 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "p":
-                case "span":
                 case "label":
                     var label = new Label(GetFormattedTextContent(elem));
                     label.style.fontSize = 14;
