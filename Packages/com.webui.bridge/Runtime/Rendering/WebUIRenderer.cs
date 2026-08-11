@@ -56,9 +56,16 @@ namespace WebUIBridge.Runtime.Rendering
             }
             else if (node is TextNode textNode)
             {
-                var label = new Label(textNode.Data);
-                label.style.unityFontStyleAndWeight = FontStyle.Bold;
-                ve = label;
+                if (string.IsNullOrWhiteSpace(textNode.Data))
+                {
+                    ve = new VisualElement();
+                }
+                else
+                {
+                    var label = new Label(textNode.Data.Trim());
+                    label.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    ve = label;
+                }
             }
             else
             {
@@ -134,7 +141,6 @@ namespace WebUIBridge.Runtime.Rendering
                 case "label":
                     var label = new Label(elem.TextContent);
                     label.style.fontSize = 14;
-                    label.style.marginBottom = 4;
                     ve = label;
                     break;
 

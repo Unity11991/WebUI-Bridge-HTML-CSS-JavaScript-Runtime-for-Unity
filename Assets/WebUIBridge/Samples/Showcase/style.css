@@ -38,40 +38,41 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-bottom: 44px;
+    margin-bottom: 40px;
 }
 
 .logo-title {
-    font-size: 78px;
+    font-size: 72px;
     font-weight: 900;
-    letter-spacing: 12px;
-    color: #ff5062;
+    letter-spacing: 16px;
+    color: #ff525e;
     text-align: center;
 }
 
 .subtitle {
-    font-size: 18px;
+    font-size: 15px;
     font-weight: 400;
-    letter-spacing: 12px;
-    color: #ff5062;
-    margin-top: 10px;
+    letter-spacing: 14px;
+    color: #ff525e;
+    margin-top: 12px;
     text-align: center;
 }
 
-/* Button Group Stack */
+/* Button Group Stack with Pixel-Perfect Vertical Spacing */
 .button-group {
     display: flex;
     flex-direction: column;
-    gap: 18px;
     align-items: center;
+    justify-content: center;
     margin-bottom: 30px;
 }
 
 .btn {
-    width: 320px;
-    height: 60px;
-    border-radius: 30px;
-    background-color: #ff5062;
+    width: 300px;
+    height: 58px;
+    border-radius: 29px;
+    background-color: #ff525e;
+    margin-bottom: 16px;
     border-width: 0;
     display: flex;
     flex-direction: row;
@@ -80,6 +81,10 @@ body {
     cursor: pointer;
     transition-duration: 0.25s;
     padding: 0 24px;
+}
+
+.btn:last-child {
+    margin-bottom: 0;
 }
 
 .btn:hover {
@@ -138,5 +143,5 @@ body {
 .social-icon {
     width: 24px;
     height: 24px;
-    color: #ff5062;
+    color: #ff525e;
 }
