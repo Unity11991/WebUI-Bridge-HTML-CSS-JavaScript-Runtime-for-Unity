@@ -648,10 +648,20 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 int cx = size / 2, cy = size / 2;
                 for (int y = 0; y < size; y++)
+                {
                     for (int x = 0; x < size; x++)
+                    {
                         if (Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) <= 14f)
+                        {
                             tex.SetPixel(x, y, color);
+                        }
+                    }
+                }
             }
+
+            tex.Apply();
+            return tex;
+        }
 
         private static readonly Dictionary<string, Texture2D> _webTextureCache = new Dictionary<string, Texture2D>();
 
