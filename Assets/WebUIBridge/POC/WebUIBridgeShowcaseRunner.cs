@@ -17,6 +17,7 @@ using WebUIBridge.Runtime.Style;
 
 namespace WebUIBridge.POC
 {
+    [ExecuteAlways]
     [RequireComponent(typeof(UIDocument))]
     public class WebUIBridgeShowcaseRunner : MonoBehaviour
     {
@@ -29,6 +30,11 @@ namespace WebUIBridge.POC
         private WebUIEventSystem _eventSystem;
         private FileSystemWatcher? _fileWatcher;
         private volatile bool _needRebuild;
+
+        private void OnValidate()
+        {
+            _needRebuild = true;
+        }
 
         private void OnEnable()
         {
@@ -121,8 +127,16 @@ namespace WebUIBridge.POC
                 _needRebuild = false;
                 RenderShowcasePage();
             }
-            _jsRuntime?.Update(Time.deltaTime);
-            _animationEngine?.Update(Time.deltaTime);
+
+            if (Application.isPlaying)
+            {
+                _jsRuntime?.Update(Time.deltaTime);
+                _animationEngine?.Update(Time.deltaTime);
+            }
+            else
+            {
+                _animationEngine?.Update(0.016f);
+            }
         }
 
         private void OnDisable()
