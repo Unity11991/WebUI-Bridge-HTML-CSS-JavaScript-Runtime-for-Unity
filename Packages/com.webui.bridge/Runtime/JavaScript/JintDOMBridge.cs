@@ -456,6 +456,23 @@ namespace WebUIBridge.Runtime.JavaScript
             {
                 WrapElement(el);
             }
+
+            // Execute all <script> block contents in Document
+            var scriptElems = _document.GetElementsByTagName("script");
+            foreach (var scriptElem in scriptElems)
+            {
+                if (!string.IsNullOrWhiteSpace(scriptElem.TextContent))
+                {
+                    try
+                    {
+                        _engine.Execute(scriptElem.TextContent);
+                    }
+                    catch (Exception ex)
+                    {
+                        UnityEngine.Debug.LogError($"[Jint Script Tag Error] Exception executing <script> content: {ex.Message}");
+                    }
+                }
+            }
         }
 
         public ElementJSProxy WrapElement(Element elem)
