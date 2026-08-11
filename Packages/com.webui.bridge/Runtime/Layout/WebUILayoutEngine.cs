@@ -225,13 +225,7 @@ namespace WebUIBridge.Runtime.Layout
                         s.unityFont = font;
                         if (ve != null)
                         {
-                            ve.style.unityFont = font;
-                            ve.style.unityFontDefinition = StyleKeyword.Null;
-                            foreach (var c in ve.Children())
-                            {
-                                c.style.unityFont = font;
-                                c.style.unityFontDefinition = StyleKeyword.Null;
-                            }
+                            ApplyFontToElement(ve, font);
                         }
                     }
                     else if (ve != null)
@@ -559,6 +553,25 @@ namespace WebUIBridge.Runtime.Layout
             if (!list.Contains(ve)) list.Add(ve);
         }
 
+        public static void ApplyFontToElement(VisualElement ve, Font font)
+        {
+            if (ve == null || font == null) return;
+            ve.style.unityFont = font;
+            try
+            {
+                ve.style.unityFontDefinition = FontDefinition.FromFont(font);
+            }
+            catch
+            {
+                ve.style.unityFontDefinition = StyleKeyword.Null;
+            }
+
+            foreach (var c in ve.Children())
+            {
+                ApplyFontToElement(c, font);
+            }
+        }
+
         public static void NotifyElementsAwaitingFont(string fontName, Font font)
         {
             if (string.IsNullOrWhiteSpace(fontName) || font == null) return;
@@ -570,13 +583,7 @@ namespace WebUIBridge.Runtime.Layout
                 {
                     if (ve != null)
                     {
-                        ve.style.unityFont = font;
-                        ve.style.unityFontDefinition = StyleKeyword.Null;
-                        foreach (var c in ve.Children())
-                        {
-                            c.style.unityFont = font;
-                            c.style.unityFontDefinition = StyleKeyword.Null;
-                        }
+                        ApplyFontToElement(ve, font);
                         ve.MarkDirtyRepaint();
                     }
                 }
