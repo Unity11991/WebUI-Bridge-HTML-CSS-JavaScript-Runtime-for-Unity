@@ -83,9 +83,9 @@ namespace WebUIBridge.Runtime.Rendering
             bool isTextLeafControl = ve is Label || ve is Button;
             foreach (var child in node.ChildNodes)
             {
-                if (isTextLeafControl && (child is TextNode || (child is Element childElem && childElem.TagName.Equals("br", StringComparison.OrdinalIgnoreCase))))
+                if (isTextLeafControl && (child is TextNode || (child is Element childElem && IsTextFormattingTag(childElem.TagName))))
                 {
-                    continue; // Text & line breaks are already formatted in the parent Label/Button text
+                    continue; // Text & formatting elements are already formatted in the parent Label/Button text
                 }
 
                 var childVe = RenderNode(child, styleEngine, assetLoader);
@@ -149,6 +149,70 @@ namespace WebUIBridge.Runtime.Rendering
                     var label = new Label(GetFormattedTextContent(elem));
                     label.style.fontSize = 14;
                     ve = label;
+                    break;
+
+                case "b":
+                case "strong":
+                    var bLabel = new Label(GetFormattedTextContent(elem));
+                    bLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    ve = bLabel;
+                    break;
+
+                case "i":
+                case "em":
+                    if (elem.HasAttribute("name"))
+                    {
+                        string iconName = elem.GetAttribute("name");
+                        ve = VectorIconRasterizer.CreateIconElement(iconName);
+                    }
+                    else
+                    {
+                        var iLabel = new Label(GetFormattedTextContent(elem));
+                        iLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
+                        ve = iLabel;
+                    }
+                    break;
+
+                case "mark":
+                    var markLabel = new Label(GetFormattedTextContent(elem));
+                    markLabel.style.backgroundColor = new Color(0.99f, 0.88f, 0.28f);
+                    markLabel.style.color = new Color(0.07f, 0.09f, 0.15f);
+                    markLabel.style.paddingLeft = 4;
+                    markLabel.style.paddingRight = 4;
+                    markLabel.style.borderRadius = 4;
+                    ve = markLabel;
+                    break;
+
+                case "small":
+                    var smallLabel = new Label(GetFormattedTextContent(elem));
+                    smallLabel.style.fontSize = 11;
+                    ve = smallLabel;
+                    break;
+
+                case "del":
+                case "s":
+                    var delLabel = new Label(GetFormattedTextContent(elem));
+                    ve = delLabel;
+                    break;
+
+                case "ins":
+                case "u":
+                    var insLabel = new Label(GetFormattedTextContent(elem));
+                    ve = insLabel;
+                    break;
+
+                case "sub":
+                    var subLabel = new Label(GetFormattedTextContent(elem));
+                    subLabel.style.fontSize = 11;
+                    subLabel.style.marginTop = 4;
+                    ve = subLabel;
+                    break;
+
+                case "sup":
+                    var supLabel = new Label(GetFormattedTextContent(elem));
+                    supLabel.style.fontSize = 11;
+                    supLabel.style.marginBottom = 4;
+                    ve = supLabel;
                     break;
 
                 case "input":
@@ -386,10 +450,19 @@ namespace WebUIBridge.Runtime.Rendering
             return ve;
         }
 
+        private static bool IsTextFormattingTag(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            string t = tag.ToLowerInvariant();
+            return t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
+                   t == "mark" || t == "small" || t == "del" || t == "s" ||
+                   t == "ins" || t == "u" || t == "sub" || t == "sup";
+        }
+
         private string GetFormattedTextContent(Element elem)
         {
             if (elem == null) return string.Empty;
-            if (elem.ChildNodes.Count == 0) return elem.TextContent;
+            if (elem.ChildNodes.Count == 0) return WrapRichText(elem.TagName, elem.TextContent);
 
             var sb = new System.Text.StringBuilder();
             foreach (var node in elem.ChildNodes)
@@ -400,17 +473,50 @@ namespace WebUIBridge.Runtime.Rendering
                 }
                 else if (node is Element childElem)
                 {
-                    if (childElem.TagName.Equals("br", StringComparison.OrdinalIgnoreCase))
+                    string childTag = childElem.TagName.ToLowerInvariant();
+                    if (childTag == "br")
                     {
                         sb.AppendLine();
                     }
                     else
                     {
-                        sb.Append(GetFormattedTextContent(childElem));
+                        string inner = GetFormattedTextContent(childElem);
+                        sb.Append(WrapRichText(childTag, inner));
                     }
                 }
             }
             return sb.ToString();
+        }
+
+        private string WrapRichText(string tag, string content)
+        {
+            if (string.IsNullOrEmpty(content)) return string.Empty;
+            string t = tag.ToLowerInvariant();
+            switch (t)
+            {
+                case "b":
+                case "strong":
+                    return $"<b>{content}</b>";
+                case "i":
+                case "em":
+                    return $"<i>{content}</i>";
+                case "mark":
+                    return $"<color=#000000><mark=#fde047>{content}</mark></color>";
+                case "small":
+                    return $"<size=80%>{content}</size>";
+                case "del":
+                case "s":
+                    return $"<s>{content}</s>";
+                case "ins":
+                case "u":
+                    return $"<u>{content}</u>";
+                case "sub":
+                    return $"<sub>{content}</sub>";
+                case "sup":
+                    return $"<sup>{content}</sup>";
+                default:
+                    return content;
+            }
         }
 
         private void ApplyComputedStylesToVisualElement(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine)
