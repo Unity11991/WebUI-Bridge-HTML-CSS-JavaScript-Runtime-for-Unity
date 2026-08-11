@@ -472,44 +472,129 @@ namespace WebUIBridge.Runtime.Layout
             if (string.IsNullOrWhiteSpace(input)) return false;
             string clean = input.Trim();
 
-            if (clean.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) && clean.EndsWith(")"))
+            // 1. RGBA / RGB Parsing (commas or space-separated)
+            if (clean.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase))
             {
-                string body = clean.Substring(5, clean.Length - 6);
-                string[] parts = body.Split(',');
-                if (parts.Length == 4)
+                int open = clean.IndexOf('(');
+                int close = clean.LastIndexOf(')');
+                if (open >= 0 && close > open)
                 {
-                    if (float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) &&
-                        float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float g) &&
-                        float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float b) &&
-                        float.TryParse(parts[3].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float a))
+                    string body = clean.Substring(open + 1, close - open - 1).Replace('/', ',');
+                    string[] parts = body.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 3)
                     {
-                        color = new Color(r > 1f ? r / 255f : r, g > 1f ? g / 255f : g, b > 1f ? b / 255f : b, a);
-                        return true;
-                    }
-                }
-            }
-            else if (clean.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase) && clean.EndsWith(")"))
-            {
-                string body = clean.Substring(4, clean.Length - 5);
-                string[] parts = body.Split(',');
-                if (parts.Length == 3)
-                {
-                    if (float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float r) &&
-                        float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float g) &&
-                        float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float b))
-                    {
-                        color = new Color(r > 1f ? r / 255f : r, g > 1f ? g / 255f : g, b > 1f ? b / 255f : b, 1f);
-                        return true;
+                        if (TryParseColorComponent(parts[0], 255f, out float r) &&
+                            TryParseColorComponent(parts[1], 255f, out float g) &&
+                            TryParseColorComponent(parts[2], 255f, out float b))
+                        {
+                            float a = 1f;
+                            if (parts.Length >= 4) TryParseColorComponent(parts[3], 1f, out a);
+                            color = new Color(r, g, b, a);
+                            return true;
+                        }
                     }
                 }
             }
 
+            // 2. HSL / HSLA Parsing (hsl(9, 100%, 64%), hsla(9, 100%, 64%, 0.5))
+            if (clean.StartsWith("hsla(", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("hsl(", StringComparison.OrdinalIgnoreCase))
+            {
+                int open = clean.IndexOf('(');
+                int close = clean.LastIndexOf(')');
+                if (open >= 0 && close > open)
+                {
+                    string body = clean.Substring(open + 1, close - open - 1).Replace('/', ',');
+                    string[] parts = body.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length >= 3)
+                    {
+                        string hStr = parts[0].Replace("deg", "").Trim();
+                        string sStr = parts[1].Replace("%", "").Trim();
+                        string lStr = parts[2].Replace("%", "").Trim();
+
+                        if (float.TryParse(hStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float h) &&
+                            float.TryParse(sStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float s) &&
+                            float.TryParse(lStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float l))
+                        {
+                            float a = 1f;
+                            if (parts.Length >= 4) TryParseColorComponent(parts[3], 1f, out a);
+                            color = HslToRgb(h, s / 100f, l / 100f, a);
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            // 3. Named W3C Colors Lookup
             if (NamedCssColors.TryGetValue(clean, out string hex))
             {
                 clean = hex;
             }
 
+            // 4. Short Hex Expansion (#rgb -> #rrggbb, #rgba -> #rrggbbaa)
+            if (clean.StartsWith("#"))
+            {
+                if (clean.Length == 4) // #rgb
+                {
+                    clean = $"#{clean[1]}{clean[1]}{clean[2]}{clean[2]}{clean[3]}{clean[3]}";
+                }
+                else if (clean.Length == 5) // #rgba
+                {
+                    clean = $"#{clean[1]}{clean[1]}{clean[2]}{clean[2]}{clean[3]}{clean[3]}{clean[4]}{clean[4]}";
+                }
+            }
+
             return ColorUtility.TryParseHtmlString(clean.StartsWith("#") ? clean : "#" + clean, out color);
+        }
+
+        private static bool TryParseColorComponent(string comp, float maxVal, out float result)
+        {
+            result = 0f;
+            comp = comp.Trim();
+            if (comp.EndsWith("%"))
+            {
+                if (float.TryParse(comp.Replace("%", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float pct))
+                {
+                    result = Mathf.Clamp01(pct / 100f);
+                    return true;
+                }
+            }
+            else if (float.TryParse(comp, NumberStyles.Float, CultureInfo.InvariantCulture, out float val))
+            {
+                result = maxVal > 1f ? (val > 1f ? Mathf.Clamp01(val / maxVal) : Mathf.Clamp01(val)) : Mathf.Clamp01(val);
+                return true;
+            }
+            return false;
+        }
+
+        public static Color HslToRgb(float h, float s, float l, float a = 1f)
+        {
+            h = (h % 360f + 360f) % 360f / 360f;
+            s = Mathf.Clamp01(s);
+            l = Mathf.Clamp01(l);
+
+            if (s == 0)
+            {
+                return new Color(l, l, l, a);
+            }
+
+            float q = l < 0.5f ? l * (1f + s) : l + s - l * s;
+            float p = 2f * l - q;
+
+            float r = HueToRgb(p, q, h + 1f / 3f);
+            float g = HueToRgb(p, q, h);
+            float b = HueToRgb(p, q, h - 1f / 3f);
+
+            return new Color(r, g, b, a);
+        }
+
+        private static float HueToRgb(float p, float q, float t)
+        {
+            if (t < 0f) t += 1f;
+            if (t > 1f) t -= 1f;
+            if (t < 1f / 6f) return p + (q - p) * 6f * t;
+            if (t < 1f / 2f) return q;
+            if (t < 2f / 3f) return p + (q - p) * (2f / 3f - t) * 6f;
+            return p;
         }
 
         public static Texture2D? GenerateLinearGradientTexture(string gradientStr, int width = 256, int height = 256)
