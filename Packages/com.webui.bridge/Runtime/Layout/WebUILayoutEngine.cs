@@ -246,6 +246,51 @@ namespace WebUIBridge.Runtime.Layout
                     }
                     break;
 
+                case "text-align":
+                    if (val == "center")
+                    {
+                        s.unityTextAlign = TextAnchor.MiddleCenter;
+                        s.alignItems = Align.Center;
+                        if (ve is Label lTa) lTa.style.unityTextAlign = TextAnchor.MiddleCenter;
+                        if (ve != null)
+                        {
+                            foreach (var c in ve.Children())
+                            {
+                                if (c is Label childL) childL.style.unityTextAlign = TextAnchor.MiddleCenter;
+                                else if (c != null) c.style.alignItems = Align.Center;
+                            }
+                        }
+                    }
+                    else if (val == "right")
+                    {
+                        s.unityTextAlign = TextAnchor.MiddleRight;
+                        s.alignItems = Align.FlexEnd;
+                        if (ve is Label lTa) lTa.style.unityTextAlign = TextAnchor.MiddleRight;
+                        if (ve != null)
+                        {
+                            foreach (var c in ve.Children())
+                            {
+                                if (c is Label childL) childL.style.unityTextAlign = TextAnchor.MiddleRight;
+                                else if (c != null) c.style.alignItems = Align.FlexEnd;
+                            }
+                        }
+                    }
+                    else if (val == "left")
+                    {
+                        s.unityTextAlign = TextAnchor.MiddleLeft;
+                        s.alignItems = Align.FlexStart;
+                        if (ve is Label lTa) lTa.style.unityTextAlign = TextAnchor.MiddleLeft;
+                        if (ve != null)
+                        {
+                            foreach (var c in ve.Children())
+                            {
+                                if (c is Label childL) childL.style.unityTextAlign = TextAnchor.MiddleLeft;
+                                else if (c != null) c.style.alignItems = Align.FlexStart;
+                            }
+                        }
+                    }
+                    break;
+
                 case "text-shadow":
                     {
                         var ts = new TextShadow();
