@@ -63,7 +63,6 @@ namespace WebUIBridge.Runtime.Rendering
                 else
                 {
                     var label = new Label(textNode.Data.Trim());
-                    label.style.unityFontStyleAndWeight = FontStyle.Bold;
                     ve = label;
                 }
             }
@@ -501,7 +500,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "em":
                     return $"<i>{content}</i>";
                 case "mark":
-                    return $"<color=#000000><mark=#fde047>{content}</mark></color>";
+                    return $"<color=#fde047>{content}</color>";
                 case "small":
                     return $"<size=80%>{content}</size>";
                 case "del":
