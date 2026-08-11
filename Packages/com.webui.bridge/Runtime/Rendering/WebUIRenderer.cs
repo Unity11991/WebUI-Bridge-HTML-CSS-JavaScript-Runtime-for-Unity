@@ -778,10 +778,11 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "acronym" || t == "big" || t == "dfn" || t == "time" || t == "tt";
         }
 
-        private string GetFormattedTextContent(Element elem)
+        private string GetFormattedTextContent(Element elem, IWebUIStyleEngine? styleEngine = null)
         {
             if (elem == null) return string.Empty;
-            if (elem.ChildNodes.Count == 0) return WrapElementRichText(elem, elem.TextContent, styleEngine);
+            var engine = styleEngine ?? this.styleEngine;
+            if (elem.ChildNodes.Count == 0) return WrapElementRichText(elem, elem.TextContent, engine);
 
             var sb = new System.Text.StringBuilder();
             foreach (var node in elem.ChildNodes)
@@ -804,8 +805,8 @@ namespace WebUIBridge.Runtime.Rendering
                     }
                     else
                     {
-                        string inner = GetFormattedTextContent(childElem);
-                        sb.Append(WrapElementRichText(childElem, inner, styleEngine));
+                        string inner = GetFormattedTextContent(childElem, engine);
+                        sb.Append(WrapElementRichText(childElem, inner, engine));
                     }
                 }
             }
@@ -822,26 +823,37 @@ namespace WebUIBridge.Runtime.Rendering
             bool isBold = false;
             bool isItalic = false;
 
+            CSSStyleDeclaration? inlineDecl = null;
+
             if (elem.HasAttribute("style"))
             {
                 string styleAttr = elem.GetAttribute("style");
-                var inlineDecl = WebUIBridge.Runtime.Style.CSSParser.ParseInlineStyle(styleAttr);
-                if (inlineDecl != null)
-                {
-                    if (inlineDecl.Color.HasValue) textColor = inlineDecl.Color.Value;
-                    if (inlineDecl.FontWeight == "bold" || inlineDecl.FontWeight == "700" || inlineDecl.FontWeight == "800" || inlineDecl.FontWeight == "900") isBold = true;
-                    if (inlineDecl.FontStyle == "italic") isItalic = true;
-                }
+                inlineDecl = WebUIBridge.Runtime.Style.CSSParser.ParseInlineStyle(styleAttr);
             }
 
-            if (!textColor.HasValue && styleEngine != null)
+            if (inlineDecl == null && styleEngine != null)
             {
-                var computedStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
-                if (computedStyle != null)
+                inlineDecl = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+            }
+
+            if (inlineDecl != null)
+            {
+                string colorStr = inlineDecl.GetPropertyValue("color");
+                if (!string.IsNullOrEmpty(colorStr) && WebUILayoutEngine.ParseColor(colorStr, out Color parsedColor))
                 {
-                    if (computedStyle.Color.HasValue) textColor = computedStyle.Color.Value;
-                    if (computedStyle.FontWeight == "bold" || computedStyle.FontWeight == "700") isBold = true;
-                    if (computedStyle.FontStyle == "italic") isItalic = true;
+                    textColor = parsedColor;
+                }
+
+                string fw = inlineDecl.GetPropertyValue("font-weight");
+                if (fw == "bold" || fw == "700" || fw == "800" || fw == "900")
+                {
+                    isBold = true;
+                }
+
+                string fs = inlineDecl.GetPropertyValue("font-style");
+                if (fs == "italic")
+                {
+                    isItalic = true;
                 }
             }
 
