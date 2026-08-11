@@ -176,7 +176,11 @@ namespace WebUIBridge.Runtime.Layout
                         if (gradTex != null)
                         {
                             s.backgroundImage = gradTex;
-                            if (ve != null) ve.style.backgroundImage = gradTex;
+                            if (ve != null)
+                            {
+                                ve.style.backgroundImage = gradTex;
+                                ve.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
+                            }
                         }
                     }
                     else if (ParseColor(val, out Color bgVal))
@@ -443,11 +447,28 @@ namespace WebUIBridge.Runtime.Layout
             string body = gradientStr.Substring(openParen + 1, closeParen - openParen - 1);
             string[] parts = body.Split(',');
             var colors = new List<Color>();
+            float angleDeg = 180f;
 
             foreach (var part in parts)
             {
                 string p = part.Trim();
-                if (p.EndsWith("deg") || p.StartsWith("to ")) continue;
+                if (p.EndsWith("deg"))
+                {
+                    if (float.TryParse(p.Replace("deg", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedAngle))
+                    {
+                        angleDeg = parsedAngle;
+                    }
+                    continue;
+                }
+                if (p.StartsWith("to "))
+                {
+                    string dir = p.Substring(3).Trim().ToLowerInvariant();
+                    if (dir == "bottom") angleDeg = 180f;
+                    else if (dir == "top") angleDeg = 0f;
+                    else if (dir == "right") angleDeg = 90f;
+                    else if (dir == "left") angleDeg = 270f;
+                    continue;
+                }
 
                 int spaceIdx = p.IndexOf(' ');
                 if (spaceIdx > 0) p = p.Substring(0, spaceIdx).Trim();
@@ -465,13 +486,40 @@ namespace WebUIBridge.Runtime.Layout
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
 
+            float rad = (angleDeg - 90f) * Mathf.Deg2Rad;
+            float dirX = Mathf.Cos(rad);
+            float dirY = -Mathf.Sin(rad);
+
             for (int y = 0; y < height; y++)
             {
-                float tY = (float)y / height;
+                float normY = (float)y / (height - 1);
                 for (int x = 0; x < width; x++)
                 {
-                    float tX = (float)x / width;
-                    float t = (tX + (1f - tY)) * 0.5f;
+                    float normX = (float)x / (width - 1);
+
+                    float t;
+                    if (Mathf.Abs(angleDeg - 180f) < 1f)
+                    {
+                        t = 1f - normY;
+                    }
+                    else if (Mathf.Abs(angleDeg - 0f) < 1f || Mathf.Abs(angleDeg - 360f) < 1f)
+                    {
+                        t = normY;
+                    }
+                    else if (Mathf.Abs(angleDeg - 90f) < 1f)
+                    {
+                        t = normX;
+                    }
+                    else if (Mathf.Abs(angleDeg - 270f) < 1f)
+                    {
+                        t = 1f - normX;
+                    }
+                    else
+                    {
+                        t = (normX - 0.5f) * dirX + (normY - 0.5f) * dirY + 0.5f;
+                    }
+
+                    t = Mathf.Clamp01(t);
 
                     Color finalColor;
                     if (colors.Count == 2)

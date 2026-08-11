@@ -16,7 +16,7 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(180deg, #16102b, #221235, #4a1534, #2a0b23);
+    background: linear-gradient(#16102b, #221235, #4a1534, #2a0b23);
 }
 
 .menu-container {
