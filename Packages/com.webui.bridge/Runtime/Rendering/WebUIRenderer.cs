@@ -781,7 +781,7 @@ namespace WebUIBridge.Runtime.Rendering
         private string GetFormattedTextContent(Element elem, IWebUIStyleEngine? styleEngine = null)
         {
             if (elem == null) return string.Empty;
-            var engine = styleEngine ?? this.styleEngine;
+            var engine = styleEngine;
             if (elem.ChildNodes.Count == 0) return WrapElementRichText(elem, elem.TextContent, engine);
 
             var sb = new System.Text.StringBuilder();
