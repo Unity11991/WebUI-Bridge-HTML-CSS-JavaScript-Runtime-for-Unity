@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Roboto:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Outfit:wght@400;600;800&family=Roboto:wght@400;700&display=swap');
 
 * {
     box-sizing: border-box;
@@ -43,6 +43,21 @@ body {
     font-size: 14px;
     color: #94a3b8;
     font-family: 'Roboto', sans-serif;
+    margin-bottom: 8px;
+}
+
+.cursive-title {
+    font-size: 28px;
+    color: #f43f5e;
+    font-family: 'Dancing Script', cursive;
+    margin-top: 6px;
+}
+
+.cursive-subtitle {
+    font-size: 18px;
+    color: #f472b6;
+    font-family: cursive;
+    margin-top: 4px;
 }
 
 /* Content Card */
