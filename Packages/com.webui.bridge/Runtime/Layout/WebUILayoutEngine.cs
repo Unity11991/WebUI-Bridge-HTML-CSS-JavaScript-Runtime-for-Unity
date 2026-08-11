@@ -230,6 +230,9 @@ namespace WebUIBridge.Runtime.Layout
                     }
                     else if (ve != null)
                     {
+                        ve.style.unityFontDefinition = StyleKeyword.Null;
+                        foreach (var c in ve.Children()) c.style.unityFontDefinition = StyleKeyword.Null;
+
                         RegisterElementAwaitingFont(fontName, ve);
                         DownloadGoogleFontAsync(fontName, downloadedFont =>
                         {
