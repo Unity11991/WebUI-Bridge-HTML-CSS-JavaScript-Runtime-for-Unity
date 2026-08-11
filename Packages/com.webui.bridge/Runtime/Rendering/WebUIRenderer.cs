@@ -675,6 +675,7 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a" ||
                    t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
                    t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label" ||
+                   t == "code" || t == "kbd" || t == "samp" || t == "var" || t == "pre" ||
                    t == "table" || t == "thead" || t == "tbody" || t == "tfoot" || t == "tr" || t == "th" || t == "td" || t == "colgroup" || t == "col";
         }
 
@@ -686,7 +687,8 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "mark" || t == "small" || t == "del" || t == "s" ||
                    t == "ins" || t == "u" || t == "sub" || t == "sup" ||
                    t == "abbr" || t == "address" || t == "bdo" || t == "blockquote" ||
-                   t == "cite" || t == "q";
+                   t == "cite" || t == "q" || t == "code" || t == "kbd" ||
+                   t == "samp" || t == "var" || t == "pre" || t == "span";
         }
 
         private string GetFormattedTextContent(Element elem)
@@ -746,6 +748,11 @@ namespace WebUIBridge.Runtime.Rendering
                     return $"<sub>{content}</sub>";
                 case "sup":
                     return $"<sup>{content}</sup>";
+                case "code":
+                case "kbd":
+                case "samp":
+                case "var":
+                    return $"<color=#38bdf8>{content}</color>";
                 case "blockquote":
                     return $"\n\"{content}\"\n";
                 case "q":
