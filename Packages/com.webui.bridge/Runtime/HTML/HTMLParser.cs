@@ -101,14 +101,6 @@ namespace WebUIBridge.Runtime.HTML
                             }
                         }
                         break;
-
-                    case HTMLTokenType.Comment:
-                        var commentNode = doc.CreateComment(token.TextValue);
-                        if (stack.Count > 0)
-                        {
-                            stack.Peek().AppendChild(commentNode);
-                        }
-                        break;
                 }
             }
 
