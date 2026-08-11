@@ -760,6 +760,7 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
                    t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label" ||
                    t == "code" || t == "kbd" || t == "samp" || t == "var" || t == "pre" ||
+                   t == "article" || t == "aside" || t == "header" || t == "footer" || t == "main" || t == "nav" || t == "section" ||
                    t == "ul" || t == "ol" || t == "dl" || t == "dt" || t == "dd" || t == "li" ||
                    t == "table" || t == "thead" || t == "tbody" || t == "tfoot" || t == "tr" || t == "th" || t == "td" || t == "colgroup" || t == "col";
         }
@@ -792,6 +793,11 @@ namespace WebUIBridge.Runtime.Rendering
                 else if (node is Element childElem)
                 {
                     string childTag = childElem.TagName.ToLowerInvariant();
+                    if (IsBlockElement(childTag))
+                    {
+                        continue; // Block elements render as separate VisualElements and should not be concatenated inline
+                    }
+
                     if (childTag == "br")
                     {
                         sb.AppendLine();
