@@ -327,7 +327,8 @@ namespace WebUIBridge.Runtime.Rendering
 
                 case "br":
                     var br = new VisualElement();
-                    br.style.height = 8;
+                    br.style.width = Length.Percent(100);
+                    br.style.height = 16;
                     ve = br;
                     break;
 
