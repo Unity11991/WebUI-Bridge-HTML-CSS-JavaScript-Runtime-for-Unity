@@ -16,6 +16,7 @@ namespace WebUIBridge.Runtime.Rendering
     {
         private readonly Dictionary<Node, VisualElement> _nodeToVeMap = new Dictionary<Node, VisualElement>();
         private readonly Dictionary<VisualElement, Node> _veToNodeMap = new Dictionary<VisualElement, Node>();
+        private ScrollView? _currentScrollView;
 
         public IReadOnlyDictionary<Node, VisualElement> NodeToVeMap => _nodeToVeMap;
         public IReadOnlyDictionary<Node, VisualElement> NodeElementMap => _nodeToVeMap;
@@ -34,14 +35,20 @@ namespace WebUIBridge.Runtime.Rendering
 
             var rootVe = RenderNode(document.Body, styleEngine, assetLoader);
             rootVe.style.width = Length.Percent(100);
-            rootVe.style.height = Length.Percent(100);
-            rootVe.style.flexGrow = 1;
-            rootVe.style.position = Position.Absolute;
-            rootVe.style.left = 0;
-            rootVe.style.right = 0;
-            rootVe.style.top = 0;
-            rootVe.style.bottom = 0;
-            return rootVe;
+
+            var scrollView = new ScrollView(ScrollViewMode.Vertical);
+            scrollView.style.width = Length.Percent(100);
+            scrollView.style.height = Length.Percent(100);
+            scrollView.style.flexGrow = 1;
+            scrollView.style.position = Position.Absolute;
+            scrollView.style.left = 0;
+            scrollView.style.right = 0;
+            scrollView.style.top = 0;
+            scrollView.style.bottom = 0;
+            scrollView.Add(rootVe);
+
+            _currentScrollView = scrollView;
+            return scrollView;
         }
 
         public VisualElement RenderNode(Node node, IWebUIStyleEngine? styleEngine = null, IWebUIAssetLoader? assetLoader = null)
@@ -1505,10 +1512,13 @@ namespace WebUIBridge.Runtime.Rendering
                 {
                     foreach (var kvp in _nodeToVeMap)
                     {
-                        if (kvp.Key is Element targetElem && targetElem.Id == bookmarkId)
+                        if (kvp.Key is Element targetElem && targetElem.Id.Equals(bookmarkId, StringComparison.OrdinalIgnoreCase))
                         {
+                            if (_currentScrollView != null && kvp.Value != null)
+                            {
+                                _currentScrollView.ScrollTo(kvp.Value);
+                            }
                             kvp.Value.Focus();
-                            kvp.Value.BringToFront();
                             break;
                         }
                     }
