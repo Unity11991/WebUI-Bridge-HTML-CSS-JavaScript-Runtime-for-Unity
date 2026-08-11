@@ -187,12 +187,23 @@ namespace WebUIBridge.POC
         public Texture2D? LoadTexture(string relativePath)
         {
             if (string.IsNullOrEmpty(relativePath)) return null;
-            string fullPath = ResolvePath(relativePath);
-            if (File.Exists(fullPath))
+
+            string[] candidatePaths = new[]
             {
-                byte[] bytes = File.ReadAllBytes(fullPath);
-                var tex = new Texture2D(2, 2);
-                if (tex.LoadImage(bytes)) return tex;
+                ResolvePath(relativePath),
+                Path.Combine(BaseDirectory, "Images", Path.GetFileName(relativePath)),
+                Path.Combine(Application.dataPath, relativePath),
+                Path.Combine(Application.dataPath, "WebUIBridge/Samples/Showcase/Images", Path.GetFileName(relativePath))
+            };
+
+            foreach (var fullPath in candidatePaths)
+            {
+                if (File.Exists(fullPath))
+                {
+                    byte[] bytes = File.ReadAllBytes(fullPath);
+                    var tex = new Texture2D(2, 2);
+                    if (tex.LoadImage(bytes)) return tex;
+                }
             }
             return null;
         }

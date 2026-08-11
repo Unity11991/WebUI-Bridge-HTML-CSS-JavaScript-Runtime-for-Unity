@@ -251,6 +251,7 @@ namespace WebUIBridge.Runtime.Rendering
                                 if (tex != null && img != null)
                                 {
                                     img.image = tex;
+                                    img.MarkDirtyRepaint();
                                 }
                             });
                         }
@@ -677,8 +678,11 @@ namespace WebUIBridge.Runtime.Rendering
 
             try
             {
-                using (var www = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(url))
+                using (var www = UnityEngine.Networking.UnityWebRequest.Get(url))
                 {
+                    www.downloadHandler = new UnityEngine.Networking.DownloadHandlerBuffer();
+                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+
                     var op = www.SendWebRequest();
                     while (!op.isDone)
                     {
@@ -687,18 +691,20 @@ namespace WebUIBridge.Runtime.Rendering
 
                     if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
                     {
-                        Texture2D tex = UnityEngine.Networking.DownloadHandlerTexture.GetContent(www);
-                        if (tex != null)
+                        byte[] rawBytes = www.downloadHandler.data;
+                        if (rawBytes != null && rawBytes.Length > 0)
                         {
-                            _webTextureCache[url] = tex;
-                            callback(tex);
+                            var tex = new Texture2D(2, 2);
+                            if (tex.LoadImage(rawBytes))
+                            {
+                                _webTextureCache[url] = tex;
+                                callback(tex);
+                                return;
+                            }
                         }
                     }
-                    else
-                    {
-                        UnityEngine.Debug.LogWarning($"[WebUI Image Download Failed] {www.error} for URL: {url}");
-                        callback(null);
-                    }
+                    UnityEngine.Debug.LogWarning($"[WebUI Image Download Failed] {www.error} for URL: {url}");
+                    callback(null);
                 }
             }
             catch (Exception ex)
