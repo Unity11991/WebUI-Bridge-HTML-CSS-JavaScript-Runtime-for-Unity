@@ -219,6 +219,66 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = supLabel;
                     break;
 
+                case "abbr":
+                    var abbrLabel = new Label(GetFormattedTextContent(elem));
+                    if (elem.HasAttribute("title"))
+                    {
+                        abbrLabel.tooltip = elem.GetAttribute("title");
+                    }
+                    ve = abbrLabel;
+                    break;
+
+                case "address":
+                    var addrBox = new VisualElement();
+                    addrBox.style.marginTop = 6;
+                    addrBox.style.marginBottom = 10;
+                    var addrLabel = new Label(GetFormattedTextContent(elem));
+                    addrLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
+                    addrBox.Add(addrLabel);
+                    ve = addrBox;
+                    break;
+
+                case "bdo":
+                    string bdoText = GetFormattedTextContent(elem);
+                    if (elem.GetAttribute("dir")?.Equals("rtl", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        char[] arr = bdoText.ToCharArray();
+                        Array.Reverse(arr);
+                        bdoText = new string(arr);
+                    }
+                    var bdoLabel = new Label(bdoText);
+                    ve = bdoLabel;
+                    break;
+
+                case "blockquote":
+                    var bqBox = new VisualElement();
+                    bqBox.style.borderLeftWidth = 4;
+                    bqBox.style.borderLeftColor = new Color(0.22f, 0.74f, 0.97f);
+                    bqBox.style.paddingLeft = 12;
+                    bqBox.style.marginTop = 10;
+                    bqBox.style.marginBottom = 10;
+                    bqBox.style.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
+                    bqBox.style.borderTopLeftRadius = 4;
+                    bqBox.style.borderBottomLeftRadius = 4;
+                    var bqLabel = new Label(GetFormattedTextContent(elem));
+                    bqLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
+                    bqLabel.style.fontSize = 14;
+                    bqBox.Add(bqLabel);
+                    ve = bqBox;
+                    break;
+
+                case "cite":
+                    var citeLabel = new Label(GetFormattedTextContent(elem));
+                    citeLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
+                    ve = citeLabel;
+                    break;
+
+                case "q":
+                    var qLabel = new Label("“" + GetFormattedTextContent(elem) + "”");
+                    qLabel.style.unityFontStyleAndWeight = FontStyle.Italic;
+                    ve = qLabel;
+                    break;
+
                 case "input":
                     string inputType = elem.GetAttribute("type")?.ToLowerInvariant() ?? "text";
                     if (inputType == "checkbox")
@@ -459,7 +519,9 @@ namespace WebUIBridge.Runtime.Rendering
             string t = tag.ToLowerInvariant();
             return t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
                    t == "mark" || t == "small" || t == "del" || t == "s" ||
-                   t == "ins" || t == "u" || t == "sub" || t == "sup";
+                   t == "ins" || t == "u" || t == "sub" || t == "sup" ||
+                   t == "abbr" || t == "address" || t == "bdo" || t == "blockquote" ||
+                   t == "cite" || t == "q";
         }
 
         private string GetFormattedTextContent(Element elem)
@@ -502,6 +564,8 @@ namespace WebUIBridge.Runtime.Rendering
                     return $"<b>{content}</b>";
                 case "i":
                 case "em":
+                case "cite":
+                case "address":
                     return $"<i>{content}</i>";
                 case "mark":
                     return $"<color=#fde047>{content}</color>";
@@ -517,6 +581,10 @@ namespace WebUIBridge.Runtime.Rendering
                     return $"<sub>{content}</sub>";
                 case "sup":
                     return $"<sup>{content}</sup>";
+                case "blockquote":
+                    return $"\n\"{content}\"\n";
+                case "q":
+                    return $"“{content}”";
                 default:
                     return content;
             }
