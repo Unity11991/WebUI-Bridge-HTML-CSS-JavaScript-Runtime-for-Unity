@@ -61,5 +61,12 @@ namespace WebUIBridge.Runtime.DOM
         {
             return QuerySelectorAll(tagName);
         }
+
+        public List<Element> GetElementsByClassName(string className)
+        {
+            if (string.IsNullOrWhiteSpace(className)) return new List<Element>();
+            string selector = "." + className.Trim();
+            return QuerySelectorAll(selector);
+        }
     }
 }

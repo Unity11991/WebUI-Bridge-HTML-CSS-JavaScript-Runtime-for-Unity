@@ -179,14 +179,9 @@ namespace WebUIBridge.Runtime.DOM
 
             if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
             {
-                if (key == "background-color" && WebUIBridge.Runtime.Layout.WebUILayoutEngine.ParseColor(val, out UnityEngine.Color bg))
-                {
-                    ve.style.backgroundColor = bg;
-                }
-                else if (key == "opacity" && float.TryParse(val, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float op))
-                {
-                    ve.style.opacity = op;
-                }
+                var singleDecl = new WebUIBridge.Runtime.Style.CSSStyleDeclaration();
+                singleDecl.SetProperty(key, val);
+                WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(singleDecl, ve);
             }
         }
 
@@ -198,6 +193,18 @@ namespace WebUIBridge.Runtime.DOM
         public List<Element> QuerySelectorAll(string selector)
         {
             return SelectorEngine.QuerySelectorAll(this, selector);
+        }
+
+        public List<Element> GetElementsByTagName(string tagName)
+        {
+            return QuerySelectorAll(tagName);
+        }
+
+        public List<Element> GetElementsByClassName(string className)
+        {
+            if (string.IsNullOrWhiteSpace(className)) return new List<Element>();
+            string selector = "." + className.Trim();
+            return QuerySelectorAll(selector);
         }
 
         public string InnerHTML
