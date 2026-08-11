@@ -525,12 +525,11 @@ namespace WebUIBridge.Runtime.Layout
         {
             if (string.IsNullOrWhiteSpace(fontName)) return null;
 
-            string cleanName = fontName.Trim('\'', '"', ' ');
+            string cleanName = fontName.Trim('\'', '"', ' ').Replace("+", " ");
 
-            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null)
-            {
-                return cachedFont;
-            }
+            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null) return cachedFont;
+            if (_fontCache.TryGetValue(cleanName.Replace(" ", ""), out cachedFont) && cachedFont != null) return cachedFont;
+            if (_fontCache.TryGetValue(cleanName.Replace(" ", "+"), out cachedFont) && cachedFont != null) return cachedFont;
 
             try
             {
@@ -552,10 +551,49 @@ namespace WebUIBridge.Runtime.Layout
             return null;
         }
 
+        private static readonly Dictionary<string, List<VisualElement>> _elementsAwaitingFont = new Dictionary<string, List<VisualElement>>(StringComparer.OrdinalIgnoreCase);
+
+        public static void RegisterElementAwaitingFont(string fontName, VisualElement ve)
+        {
+            if (string.IsNullOrWhiteSpace(fontName) || ve == null) return;
+            string clean = fontName.Trim('\'', '"', ' ').Replace("+", " ");
+            if (!_elementsAwaitingFont.TryGetValue(clean, out var list))
+            {
+                list = new List<VisualElement>();
+                _elementsAwaitingFont[clean] = list;
+            }
+            if (!list.Contains(ve)) list.Add(ve);
+        }
+
+        public static void NotifyElementsAwaitingFont(string fontName, Font font)
+        {
+            if (string.IsNullOrWhiteSpace(fontName) || font == null) return;
+            string clean = fontName.Trim('\'', '"', ' ').Replace("+", " ");
+
+            if (_elementsAwaitingFont.TryGetValue(clean, out var list) && list != null)
+            {
+                foreach (var ve in list)
+                {
+                    if (ve != null)
+                    {
+                        ve.style.unityFont = font;
+                        ve.style.unityFontDefinition = FontDefinition.FromFont(font);
+                        foreach (var c in ve.Children())
+                        {
+                            c.style.unityFont = font;
+                            c.style.unityFontDefinition = FontDefinition.FromFont(font);
+                        }
+                        ve.MarkDirtyRepaint();
+                    }
+                }
+                _elementsAwaitingFont.Remove(clean);
+            }
+        }
+
         public static async System.Threading.Tasks.Task DownloadAndRegisterFontTtf(string fontFamily, string ttfUrl)
         {
             if (string.IsNullOrWhiteSpace(fontFamily) || string.IsNullOrWhiteSpace(ttfUrl)) return;
-            string clean = fontFamily.Trim('\'', '"', ' ');
+            string clean = fontFamily.Trim('\'', '"', ' ').Replace("+", " ");
 
             if (_fontCache.ContainsKey(clean)) return;
 
@@ -587,6 +625,7 @@ namespace WebUIBridge.Runtime.Layout
                         _fontCache[clean] = font;
                         _fontCache[clean.Replace(" ", "")] = font;
                         _fontCache[clean.Replace(" ", "+")] = font;
+                        NotifyElementsAwaitingFont(clean, font);
                     }
                 }
             }
