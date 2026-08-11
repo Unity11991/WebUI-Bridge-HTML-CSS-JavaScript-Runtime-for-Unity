@@ -11,10 +11,15 @@
 ## 🌟 Key Features
 
 * **HTML5 DOM Engine**: Full DOM API support (`document.querySelector`, `querySelectorAll`, `addEventListener`, `createElement`, `appendChild`, `classList`, `style`).
-* **Advanced CSS Borders & Custom Styles**:
+* **Advanced CSS Borders, Outlines & Custom Vector Rendering**:
   * **Border Styles**: Full W3C `border-style` implementation: `solid`, `dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`, `none`, `hidden`.
+  * **Outline Engine (`outline-style`)**: Comprehensive `outline-style` support (`dotted`, `dashed`, `solid`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`, `none`, `hidden`), `outline-width`, `outline-color`, `outline-offset`, and `outline` shorthand.
   * **Multi-Side Shorthands**: 1, 2, 3, and 4-value syntax support for `border-style` (e.g. `border-style: dotted dashed solid double`), `border-width`, `border-color`, `margin`, and `padding`.
   * **Vector Painting**: Pixel-perfect vector rendering powered by Unity UI Toolkit `Painter2D`.
+* **CSS Box Model & Dimension Engine**:
+  * **Box Sizing & Margins**: `box-sizing` (`border-box`, `content-box`), vertical `margin` collapse between sibling block elements, auto margins for horizontal centering.
+  * **Dimensions & Constraints**: `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height` with keywords (`auto`, `fit-content`, `max-content`, `min-content`).
+  * **Text Wrapping & Bounds**: Automatic multi-line text wrapping within inner content box bounds (`width - padding - border`) with zero container overflow.
 * **CSS Background Engine**:
   * **`background-image: url(...)`**: Native support for project assets and external textures.
   * **`background-attachment`**: `fixed` (pins background to viewport frame) and `scroll` (scrolls with content layer).
@@ -194,7 +199,8 @@ Press **Play** in Unity. Your HTML/CSS UI will render as native UI Toolkit `Visu
 
 | Category | Supported Features & Properties |
 | :--- | :--- |
-| **CSS Borders** | `border-style`: `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset`, `outset`, `none`, `hidden`, multi-side `mix` (`border-style: dotted dashed solid double`) |
+| **CSS Borders & Outlines** | `border-style`, `outline-style`: `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset`, `outset`, `none`, `hidden`, multi-side `mix` (`border-style: dotted dashed solid double`), `outline-width`, `outline-color`, `outline-offset`, `outline` shorthand |
+| **CSS Box Model & Sizing** | `box-sizing: border-box/content-box`, vertical `margin` collapse, `margin` (auto centering), `padding`, `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height` (`auto`, `fit-content`, `max-content`, `min-content`), inner content text wrapping |
 | **CSS Backgrounds** | `background-image: url(...)`, `background-attachment: fixed/scroll`, `background-repeat`, `background-position` |
 | **Shorthands & Dimensions** | 1, 2, 3, 4-value syntax for `margin`, `padding`, `border-width`, `border-color`, `border-style` |
 | **Canvas & SVG** | `<canvas>` 2D context (`fillRect`, `strokeRect`, `arc`, `fill`, `stroke`), inline `<svg>` rendering (`<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`) |
@@ -224,11 +230,14 @@ graph TD
     CSSParser --> StyleEngine[WebUIStyleEngine]
 
     DOMTree --> Renderer[WebUIRenderer]
+    StyleEngine --> LayoutEngine[WebUILayoutEngine]
     StyleEngine --> Renderer
 
     Renderer --> CustomBorderRenderer[WebUICustomBorderRenderer]
+    Renderer --> CustomOutlineRenderer[WebUICustomOutlineRenderer]
     Renderer --> UIToolkit[Unity VisualElement Tree]
     CustomBorderRenderer --> UIToolkit
+    CustomOutlineRenderer --> UIToolkit
 
     JintRuntime <--> EventSystem[WebUIEventSystem]
     EventSystem <--> UIToolkit
@@ -236,7 +245,9 @@ graph TD
 
 ### Core C# Runtime Classes
 * **`WebUIRenderer`**: Translates HTML DOM nodes into Unity UI Toolkit `VisualElement` nodes.
+* **`WebUILayoutEngine`**: Applies Box Model styles (`margin`, `padding`, `width`/`height`, `box-sizing`), calculates margin collapse, and parses outline shorthands.
 * **`WebUICustomBorderRenderer`**: Renders custom vector border styles (`dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`) using UI Toolkit `Painter2D`.
+* **`WebUICustomOutlineRenderer`**: Renders custom vector outlines (`outline-style`, `outline-width`, `outline-color`, `outline-offset`) outside element bounds using UI Toolkit `Painter2D`.
 * **`HTMLEntityDecoder`**: Decodes W3C named and numeric HTML entities.
 * **`WebUIStyleEngine`**: Cascades CSS styles, evaluates specificity, media queries, and resolves `var()` variables.
 * **`WebUIAnimationEngine`**: Runs 60 FPS `@keyframes` animations directly on UI Toolkit `VisualElement.style`.
