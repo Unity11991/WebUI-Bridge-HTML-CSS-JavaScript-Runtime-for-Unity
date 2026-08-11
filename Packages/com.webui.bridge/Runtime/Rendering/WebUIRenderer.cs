@@ -622,11 +622,52 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = br;
                     break;
 
+                case "ul":
+                    ve = RenderListElement(elem, isOrdered: false);
+                    break;
+
+                case "ol":
+                    ve = RenderListElement(elem, isOrdered: true);
+                    break;
+
+                case "dl":
+                    ve = RenderDescriptionList(elem);
+                    break;
+
+                case "dt":
+                    var dtLabel = new Label(GetFormattedTextContent(elem));
+                    dtLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    dtLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                    dtLabel.style.marginTop = 6;
+                    dtLabel.style.marginBottom = 2;
+                    ve = dtLabel;
+                    break;
+
+                case "dd":
+                    var ddBox = new VisualElement();
+                    ddBox.style.paddingLeft = 16;
+                    ddBox.style.marginBottom = 6;
+                    var ddLabel = new Label(GetFormattedTextContent(elem));
+                    ddBox.Add(ddLabel);
+                    ve = ddBox;
+                    break;
+
+                case "li":
+                    var liBox = new VisualElement();
+                    liBox.style.flexDirection = FlexDirection.Row;
+                    liBox.style.marginBottom = 4;
+                    var liBullet = new Label("•");
+                    liBullet.style.color = new Color(0.22f, 0.74f, 0.97f);
+                    liBullet.style.marginRight = 8;
+                    liBullet.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    var liText = new Label(GetFormattedTextContent(elem));
+                    liBox.Add(liBullet);
+                    liBox.Add(liText);
+                    ve = liBox;
+                    break;
+
                 case "div":
                 case "form":
-                case "ul":
-                case "ol":
-                case "li":
                 default:
                     ve = new VisualElement();
                     ve.style.flexDirection = FlexDirection.Column;
@@ -676,6 +717,7 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
                    t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label" ||
                    t == "code" || t == "kbd" || t == "samp" || t == "var" || t == "pre" ||
+                   t == "ul" || t == "ol" || t == "dl" || t == "dt" || t == "dd" || t == "li" ||
                    t == "table" || t == "thead" || t == "tbody" || t == "tfoot" || t == "tr" || t == "th" || t == "td" || t == "colgroup" || t == "col";
         }
 
@@ -1228,6 +1270,76 @@ namespace WebUIBridge.Runtime.Rendering
                     }
                 }
             }
+        }
+
+        private VisualElement RenderListElement(Element listElem, bool isOrdered)
+        {
+            var listBox = new VisualElement();
+            listBox.style.flexDirection = FlexDirection.Column;
+            listBox.style.paddingLeft = 12;
+            listBox.style.marginTop = 6;
+            listBox.style.marginBottom = 6;
+
+            int itemNumber = 1;
+            foreach (var child in listElem.ChildNodes)
+            {
+                if (child is Element liElem && liElem.TagName.Equals("li", StringComparison.OrdinalIgnoreCase))
+                {
+                    var itemRow = new VisualElement();
+                    itemRow.style.flexDirection = FlexDirection.Row;
+                    itemRow.style.marginBottom = 4;
+
+                    string marker = isOrdered ? $"{itemNumber++}." : "•";
+                    var prefixLabel = new Label(marker);
+                    prefixLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                    prefixLabel.style.marginRight = 8;
+                    prefixLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+
+                    var contentLabel = new Label(GetFormattedTextContent(liElem));
+                    itemRow.Add(prefixLabel);
+                    itemRow.Add(contentLabel);
+
+                    listBox.Add(itemRow);
+                }
+            }
+
+            return listBox;
+        }
+
+        private VisualElement RenderDescriptionList(Element dlElem)
+        {
+            var dlBox = new VisualElement();
+            dlBox.style.flexDirection = FlexDirection.Column;
+            dlBox.style.marginTop = 6;
+            dlBox.style.marginBottom = 6;
+
+            foreach (var child in dlElem.ChildNodes)
+            {
+                if (child is Element itemElem)
+                {
+                    string tag = itemElem.TagName.ToLowerInvariant();
+                    if (tag == "dt")
+                    {
+                        var dtLabel = new Label(GetFormattedTextContent(itemElem));
+                        dtLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        dtLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                        dtLabel.style.marginTop = 6;
+                        dtLabel.style.marginBottom = 2;
+                        dlBox.Add(dtLabel);
+                    }
+                    else if (tag == "dd")
+                    {
+                        var ddBox = new VisualElement();
+                        ddBox.style.paddingLeft = 16;
+                        ddBox.style.marginBottom = 6;
+                        var ddLabel = new Label(GetFormattedTextContent(itemElem));
+                        ddBox.Add(ddLabel);
+                        dlBox.Add(ddBox);
+                    }
+                }
+            }
+
+            return dlBox;
         }
 
         private void HandleLinkClick(string href, string? target)
