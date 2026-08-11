@@ -30,16 +30,38 @@ namespace WebUIBridge.Runtime.Style
 
             if (cssSource.Contains("@import"))
             {
-                var matches = System.Text.RegularExpressions.Regex.Matches(cssSource, @"@import\s+(?:url\(['""]?([^'""]+)['""]?\)|['""]([^'""]+)['""]\);?");
-                foreach (System.Text.RegularExpressions.Match match in matches)
+                string[] lines = cssSource.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var line in lines)
                 {
-                    string importUrl = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
-                    if (!string.IsNullOrEmpty(importUrl) && (importUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || importUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                    string trimmed = line.Trim();
+                    if (trimmed.StartsWith("@import", StringComparison.OrdinalIgnoreCase))
                     {
-                        WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl, loadedFonts =>
+                        int openUrl = trimmed.IndexOf("url(", StringComparison.OrdinalIgnoreCase);
+                        string url = "";
+                        if (openUrl >= 0)
                         {
-                            IsDirty = true;
-                        });
+                            int closeUrl = trimmed.IndexOf(')', openUrl);
+                            if (closeUrl > openUrl)
+                            {
+                                url = trimmed.Substring(openUrl + 4, closeUrl - openUrl - 4).Trim('\'', '"', ' ');
+                            }
+                        }
+                        else
+                        {
+                            int spaceIdx = trimmed.IndexOf(' ');
+                            if (spaceIdx > 0)
+                            {
+                                url = trimmed.Substring(spaceIdx).Trim('\'', '"', ' ');
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
+                            {
+                                IsDirty = true;
+                            });
+                        }
                     }
                 }
             }

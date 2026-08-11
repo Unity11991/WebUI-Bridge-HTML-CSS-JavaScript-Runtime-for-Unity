@@ -150,12 +150,12 @@ namespace WebUIBridge.Runtime.Fonts
 
             var loadedFonts = new Dictionary<string, Font>();
             var fontFamilyMatches = Regex.Matches(cssContent, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;");
-            var fontUrlMatches = Regex.Matches(cssContent, @"url\(([^)]+)\)");
+            var fontUrlMatches = Regex.Matches(cssContent, @"https?://[^\s""'\)]+");
 
             for (int i = 0; i < fontFamilyMatches.Count; i++)
             {
                 string family = ExtractPrimaryFontName(fontFamilyMatches[i].Groups[1].Value);
-                string url = i < fontUrlMatches.Count ? fontUrlMatches[i].Groups[1].Value.Trim('\'', '"') : "";
+                string url = i < fontUrlMatches.Count ? fontUrlMatches[i].Value : "";
 
                 if (!string.IsNullOrEmpty(family))
                 {
