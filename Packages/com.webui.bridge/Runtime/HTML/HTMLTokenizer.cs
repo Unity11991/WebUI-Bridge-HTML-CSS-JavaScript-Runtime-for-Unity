@@ -39,7 +39,25 @@ namespace WebUIBridge.Runtime.HTML
                     }
                     else
                     {
-                        tokens.Add(ReadTagToken());
+                        var tagToken = ReadTagToken();
+                        tokens.Add(tagToken);
+
+                        if (tagToken.Type == HTMLTokenType.StartTag)
+                        {
+                            string tagName = tagToken.TagName.ToLowerInvariant();
+                            if (tagName == "script" || tagName == "style")
+                            {
+                                string closeTag = "</" + tagName;
+                                int start = _pos;
+                                int end = FindCaseInsensitive(closeTag, _pos);
+                                if (end >= 0)
+                                {
+                                    string rawText = _source.Substring(start, end - start);
+                                    tokens.Add(new HTMLToken { Type = HTMLTokenType.Text, TextValue = rawText });
+                                    _pos = end;
+                                }
+                            }
+                        }
                     }
                 }
                 else
@@ -54,6 +72,19 @@ namespace WebUIBridge.Runtime.HTML
 
             tokens.Add(new HTMLToken { Type = HTMLTokenType.EOF });
             return tokens;
+        }
+
+        private int FindCaseInsensitive(string needle, int startIndex)
+        {
+            if (startIndex < 0 || startIndex >= _length) return -1;
+            for (int i = startIndex; i <= _length - needle.Length; i++)
+            {
+                if (string.Compare(_source, i, needle, 0, needle.Length, StringComparison.OrdinalIgnoreCase) == 0)
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
 
         private bool Match(string prefix)
