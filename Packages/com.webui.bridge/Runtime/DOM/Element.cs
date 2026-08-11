@@ -102,6 +102,12 @@ namespace WebUIBridge.Runtime.DOM
             {
                 ParseInlineStyle(val);
             }
+            else if (key == "disabled" && BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+            {
+                bool isDisabled = !val.Equals("false", StringComparison.OrdinalIgnoreCase);
+                ve.SetEnabled(!isDisabled);
+                ve.style.opacity = isDisabled ? 0.5f : 1.0f;
+            }
         }
 
         public void UpdateBoundVisualElementClassList()
@@ -148,6 +154,11 @@ namespace WebUIBridge.Runtime.DOM
             if (key == "class")
             {
                 ClassList.SetFromClassName(string.Empty);
+            }
+            else if (key == "disabled" && BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+            {
+                ve.SetEnabled(true);
+                ve.style.opacity = 1.0f;
             }
         }
 

@@ -731,6 +731,12 @@ namespace WebUIBridge.Runtime.Rendering
                 ve.style.height = attrH;
             }
 
+            if (elem.HasAttribute("disabled"))
+            {
+                ve.SetEnabled(false);
+                ve.style.opacity = 0.5f;
+            }
+
             ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
             return ve;
         }

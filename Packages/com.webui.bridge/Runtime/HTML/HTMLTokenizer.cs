@@ -199,7 +199,7 @@ namespace WebUIBridge.Runtime.HTML
 
                 if (!string.IsNullOrEmpty(attrName))
                 {
-                    token.Attributes[attrName.ToLowerInvariant()] = DecodeHtmlEntities(attrVal);
+                    token.Attributes[attrName.ToLowerInvariant()] = string.IsNullOrEmpty(attrVal) ? attrName.ToLowerInvariant() : DecodeHtmlEntities(attrVal);
                 }
 
                 SkipWhitespace();

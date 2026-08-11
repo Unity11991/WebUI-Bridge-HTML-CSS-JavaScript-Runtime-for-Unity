@@ -252,6 +252,22 @@ namespace WebUIBridge.Runtime.JavaScript
             }
         }
 
+        public bool disabled
+        {
+            get => Element.HasAttribute("disabled");
+            set
+            {
+                if (value)
+                {
+                    Element.SetAttribute("disabled", "disabled");
+                }
+                else
+                {
+                    Element.RemoveAttribute("disabled");
+                }
+            }
+        }
+
         public string className
         {
             get => Element.ClassList.ToString();
