@@ -242,14 +242,27 @@ namespace WebUIBridge.Runtime.Rendering
                 case "img":
                     var img = new Image();
                     string src = elem.GetAttribute("src");
-                    if (!string.IsNullOrEmpty(src) && assetLoader != null)
+                    if (!string.IsNullOrEmpty(src))
                     {
-                        try
+                        if (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                         {
-                            Texture2D? tex = assetLoader.LoadTexture(src);
-                            if (tex != null) img.image = tex;
+                            DownloadExternalTexture(src, tex =>
+                            {
+                                if (tex != null && img != null)
+                                {
+                                    img.image = tex;
+                                }
+                            });
                         }
-                        catch { }
+                        else if (assetLoader != null)
+                        {
+                            try
+                            {
+                                Texture2D? tex = assetLoader.LoadTexture(src);
+                                if (tex != null) img.image = tex;
+                            }
+                            catch { }
+                        }
                     }
                     ve = img;
                     break;
@@ -640,8 +653,49 @@ namespace WebUIBridge.Runtime.Rendering
                             tex.SetPixel(x, y, color);
             }
 
-            tex.Apply();
-            return tex;
+        private static readonly Dictionary<string, Texture2D> _webTextureCache = new Dictionary<string, Texture2D>();
+
+        public static async void DownloadExternalTexture(string url, Action<Texture2D?> callback)
+        {
+            if (string.IsNullOrEmpty(url) || callback == null) return;
+
+            if (_webTextureCache.TryGetValue(url, out var cachedTex) && cachedTex != null)
+            {
+                callback(cachedTex);
+                return;
+            }
+
+            try
+            {
+                using (var www = UnityEngine.Networking.UnityWebRequestTexture.GetTexture(url))
+                {
+                    var op = www.SendWebRequest();
+                    while (!op.isDone)
+                    {
+                        await System.Threading.Tasks.Task.Yield();
+                    }
+
+                    if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                    {
+                        Texture2D tex = UnityEngine.Networking.DownloadHandlerTexture.GetContent(www);
+                        if (tex != null)
+                        {
+                            _webTextureCache[url] = tex;
+                            callback(tex);
+                        }
+                    }
+                    else
+                    {
+                        UnityEngine.Debug.LogWarning($"[WebUI Image Download Failed] {www.error} for URL: {url}");
+                        callback(null);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[WebUI Image Download Error] {ex.Message} for URL: {url}");
+                callback(null);
+            }
         }
 
         public void Dispose()
