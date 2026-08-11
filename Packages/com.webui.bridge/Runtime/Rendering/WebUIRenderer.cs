@@ -380,7 +380,7 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 if (node is TextNode textNode)
                 {
-                    sb.Append(textNode.Text);
+                    sb.Append(textNode.Data);
                 }
                 else if (node is Element childElem)
                 {
