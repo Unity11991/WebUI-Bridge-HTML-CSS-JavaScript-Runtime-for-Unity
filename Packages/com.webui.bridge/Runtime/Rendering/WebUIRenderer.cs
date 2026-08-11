@@ -248,18 +248,50 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "svg":
+                case "path":
                 case "i":
                 case "icon":
                     var iconImg = new Image();
-                    string iconName = elem.GetAttribute("name") ?? elem.GetAttribute("data-icon") ?? elem.GetAttribute("class") ?? elem.Id ?? "default";
+                    string pathData = elem.GetAttribute("d") ?? "";
+
+                    if (string.IsNullOrEmpty(pathData) && elem.ChildNodes != null)
+                    {
+                        foreach (var child in elem.ChildNodes)
+                        {
+                            if (child is Element childElem && childElem.TagName.Equals("path", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string d = childElem.GetAttribute("d");
+                                if (!string.IsNullOrEmpty(d))
+                                {
+                                    pathData += " " + d;
+                                }
+                            }
+                        }
+                    }
+
                     Color iconColor = Color.white;
                     if (elem.HasAttribute("data-color"))
                     {
                         WebUILayoutEngine.ParseColor(elem.GetAttribute("data-color"), out iconColor);
                     }
-                    iconImg.image = GenerateOpenSourceIconTexture(iconName, iconColor);
-                    iconImg.style.width = 24;
-                    iconImg.style.height = 24;
+                    else if (elem.HasAttribute("fill") && !elem.GetAttribute("fill").Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        WebUILayoutEngine.ParseColor(elem.GetAttribute("fill"), out iconColor);
+                    }
+                    else if (elem.HasAttribute("stroke") && !elem.GetAttribute("stroke").Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        WebUILayoutEngine.ParseColor(elem.GetAttribute("stroke"), out iconColor);
+                    }
+
+                    string iconName = elem.GetAttribute("name") ?? elem.GetAttribute("data-icon") ?? elem.GetAttribute("class") ?? "";
+                    if (!string.IsNullOrWhiteSpace(pathData))
+                    {
+                        iconImg.image = RasterizeSvgPath(pathData, iconColor);
+                    }
+                    else
+                    {
+                        iconImg.image = GenerateOpenSourceIconTexture(iconName, iconColor);
+                    }
                     ve = iconImg;
                     break;
 
@@ -331,6 +363,143 @@ namespace WebUIBridge.Runtime.Rendering
             if (string.IsNullOrWhiteSpace(input)) return false;
             string clean = input.Trim().ToLowerInvariant().Replace("px", "");
             return float.TryParse(clean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+
+        public static Texture2D RasterizeSvgPath(string pathData, Color color, int size = 64)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            Color transparent = Color.clear;
+
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    tex.SetPixel(x, y, transparent);
+
+            if (string.IsNullOrWhiteSpace(pathData))
+            {
+                tex.Apply();
+                return tex;
+            }
+
+            var points = ParseSvgPathToPoints(pathData, size);
+            if (points.Count >= 2)
+            {
+                for (int i = 0; i < points.Count - 1; i++)
+                {
+                    DrawLineOnTexture(tex, points[i], points[i + 1], color, size);
+                }
+            }
+
+            tex.Apply();
+            return tex;
+        }
+
+        private static List<Vector2> ParseSvgPathToPoints(string pathData, int size)
+        {
+            var list = new List<Vector2>();
+            if (string.IsNullOrWhiteSpace(pathData)) return list;
+
+            Vector2 currentPos = Vector2.zero;
+            Vector2 startPos = Vector2.zero;
+            string[] tokens = System.Text.RegularExpressions.Regex.Split(pathData, @"(?=[MmLlHhVvZzCcSsQqTtAa])");
+
+            foreach (var token in tokens)
+            {
+                string t = token.Trim();
+                if (string.IsNullOrEmpty(t)) continue;
+
+                char cmd = t[0];
+                string coordsStr = t.Substring(1).Trim();
+                string[] parts = coordsStr.Split(new[] { ' ', ',', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+
+                if (cmd == 'M' || cmd == 'm')
+                {
+                    if (parts.Length >= 2 && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+                        float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                    {
+                        float px = (x / 24f) * (size - 1);
+                        float py = (1f - (y / 24f)) * (size - 1);
+                        currentPos = new Vector2(px, py);
+                        startPos = currentPos;
+                        list.Add(currentPos);
+                    }
+                }
+                else if (cmd == 'L' || cmd == 'l')
+                {
+                    for (int i = 0; i + 1 < parts.Length; i += 2)
+                    {
+                        if (float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x) &&
+                            float.TryParse(parts[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                        {
+                            float px = (x / 24f) * (size - 1);
+                            float py = (1f - (y / 24f)) * (size - 1);
+                            currentPos = new Vector2(px, py);
+                            list.Add(currentPos);
+                        }
+                    }
+                }
+                else if (cmd == 'H' || cmd == 'h')
+                {
+                    foreach (var p in parts)
+                    {
+                        if (float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x))
+                        {
+                            float px = (x / 24f) * (size - 1);
+                            currentPos = new Vector2(px, currentPos.y);
+                            list.Add(currentPos);
+                        }
+                    }
+                }
+                else if (cmd == 'V' || cmd == 'v')
+                {
+                    foreach (var p in parts)
+                    {
+                        if (float.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                        {
+                            float py = (1f - (y / 24f)) * (size - 1);
+                            currentPos = new Vector2(currentPos.x, py);
+                            list.Add(currentPos);
+                        }
+                    }
+                }
+                else if (cmd == 'Z' || cmd == 'z')
+                {
+                    list.Add(startPos);
+                }
+            }
+
+            return list;
+        }
+
+        private static void DrawLineOnTexture(Texture2D tex, Vector2 p1, Vector2 p2, Color col, int size)
+        {
+            int x0 = Mathf.RoundToInt(p1.x), y0 = Mathf.RoundToInt(p1.y);
+            int x1 = Mathf.RoundToInt(p2.x), y1 = Mathf.RoundToInt(p2.y);
+
+            int dx = Mathf.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+            int dy = -Mathf.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+            int err = dx + dy, e2;
+
+            while (true)
+            {
+                for (int wx = -1; wx <= 1; wx++)
+                {
+                    for (int wy = -1; wy <= 1; wy++)
+                    {
+                        int px = x0 + wx, py = y0 + wy;
+                        if (px >= 0 && px < size && py >= 0 && py < size)
+                        {
+                            tex.SetPixel(px, py, col);
+                        }
+                    }
+                }
+
+                if (x0 == x1 && y0 == y1) break;
+                e2 = 2 * err;
+                if (e2 >= dy) { err += dy; x0 += sx; }
+                if (e2 <= dx) { err += dx; y0 += sy; }
+            }
         }
 
         public static Texture2D GenerateOpenSourceIconTexture(string iconName, Color color, int size = 64)
