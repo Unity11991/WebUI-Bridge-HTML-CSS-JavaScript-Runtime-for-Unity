@@ -171,7 +171,7 @@ namespace WebUIBridge.Runtime.Fonts
                 using (var www = UnityWebRequest.Get(fontUrl))
                 {
                     www.downloadHandler = new DownloadHandlerBuffer();
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
                     var op = www.SendWebRequest();
                     while (!op.isDone)
                     {
@@ -183,12 +183,17 @@ namespace WebUIBridge.Runtime.Fonts
                         byte[] fontData = www.downloadHandler.data;
                         if (fontData != null && fontData.Length > 0)
                         {
-                            // In Unity, OS dynamic font or loaded font fontData
-                            Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
-                            if (osFont != null)
+                            string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
+                            if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+
+                            string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
+                            System.IO.File.WriteAllBytes(fontFilePath, fontData);
+
+                            Font fontFromFile = new Font(fontFilePath);
+                            if (fontFromFile != null)
                             {
-                                _fontCache[cleanName] = osFont;
-                                callback?.Invoke(osFont);
+                                _fontCache[cleanName] = fontFromFile;
+                                callback?.Invoke(fontFromFile);
                                 return;
                             }
                         }
@@ -212,7 +217,7 @@ namespace WebUIBridge.Runtime.Fonts
                 using (var www = UnityWebRequest.Get(cssUrl))
                 {
                     www.downloadHandler = new DownloadHandlerBuffer();
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
                     var op = www.SendWebRequest();
                     while (!op.isDone)
                     {
