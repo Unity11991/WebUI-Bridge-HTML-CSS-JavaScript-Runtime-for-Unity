@@ -273,6 +273,8 @@ namespace WebUIBridge.Runtime.Rendering
                 else
                 {
                     var label = new Label(textNode.Data.Trim());
+                    label.style.whiteSpace = WhiteSpace.Normal;
+                    label.style.flexShrink = 1;
                     ve = label;
                 }
             }
@@ -408,9 +410,20 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "p":
-                    var label = new Label(GetFormattedTextContent(elem, styleEngine));
-                    label.style.fontSize = 14;
-                    ve = label;
+                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                    {
+                        var textContainerLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                        textContainerLabel.style.whiteSpace = WhiteSpace.Normal;
+                        textContainerLabel.style.flexShrink = 1;
+                        textContainerLabel.style.fontSize = 14;
+                        ve = textContainerLabel;
+                    }
+                    else
+                    {
+                        var pBox = new VisualElement();
+                        pBox.style.flexDirection = FlexDirection.Column;
+                        ve = pBox;
+                    }
                     break;
 
                 case "label":
@@ -1083,9 +1096,19 @@ namespace WebUIBridge.Runtime.Rendering
                 case "figure":
                 case "figcaption":
                 case "div":
-                    ve = new VisualElement();
-                    ve.style.flexDirection = FlexDirection.Column;
-                    ve.style.width = Length.Percent(100);
+                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                    {
+                        var blockTextLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                        blockTextLabel.style.whiteSpace = WhiteSpace.Normal;
+                        blockTextLabel.style.flexShrink = 1;
+                        ve = blockTextLabel;
+                    }
+                    else
+                    {
+                        ve = new VisualElement();
+                        ve.style.flexDirection = FlexDirection.Column;
+                        ve.style.width = Length.Percent(100);
+                    }
                     break;
 
                 case "span":
@@ -1172,7 +1195,7 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (string.IsNullOrEmpty(tag)) return false;
             string t = tag.ToLowerInvariant();
-            return t == "blockquote" || t == "address" || t == "cite" || t == "q" || t == "p" ||
+            return t == "blockquote" || t == "address" || t == "cite" || t == "q" || t == "p" || t == "div" || t == "span" ||
                    t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a" ||
                    t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
                    t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label" ||
