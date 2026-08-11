@@ -226,28 +226,22 @@ namespace WebUIBridge.Runtime.Layout
                         if (ve != null)
                         {
                             ve.style.unityFont = font;
-                            ve.style.unityFontDefinition = FontDefinition.FromFont(font);
+                            ve.style.unityFontDefinition = StyleKeyword.Null;
                             foreach (var c in ve.Children())
                             {
                                 c.style.unityFont = font;
-                                c.style.unityFontDefinition = FontDefinition.FromFont(font);
+                                c.style.unityFontDefinition = StyleKeyword.Null;
                             }
                         }
                     }
                     else if (ve != null)
                     {
+                        RegisterElementAwaitingFont(fontName, ve);
                         DownloadGoogleFontAsync(fontName, downloadedFont =>
                         {
                             if (downloadedFont != null && ve != null)
                             {
-                                ve.style.unityFont = downloadedFont;
-                                ve.style.unityFontDefinition = FontDefinition.FromFont(downloadedFont);
-                                foreach (var c in ve.Children())
-                                {
-                                    c.style.unityFont = downloadedFont;
-                                    c.style.unityFontDefinition = FontDefinition.FromFont(downloadedFont);
-                                }
-                                ve.MarkDirtyRepaint();
+                                NotifyElementsAwaitingFont(fontName, downloadedFont);
                             }
                         });
                     }
@@ -577,11 +571,11 @@ namespace WebUIBridge.Runtime.Layout
                     if (ve != null)
                     {
                         ve.style.unityFont = font;
-                        ve.style.unityFontDefinition = FontDefinition.FromFont(font);
+                        ve.style.unityFontDefinition = StyleKeyword.Null;
                         foreach (var c in ve.Children())
                         {
                             c.style.unityFont = font;
-                            c.style.unityFontDefinition = FontDefinition.FromFont(font);
+                            c.style.unityFontDefinition = StyleKeyword.Null;
                         }
                         ve.MarkDirtyRepaint();
                     }
