@@ -11,7 +11,25 @@
 ## 🌟 Key Features
 
 * **HTML5 DOM Engine**: Full DOM API support (`document.querySelector`, `querySelectorAll`, `addEventListener`, `createElement`, `appendChild`, `classList`, `style`).
-* **HTML5 Forms & Form Actions**:
+* **Advanced CSS Borders & Custom Styles**:
+  * **Border Styles**: Full W3C `border-style` implementation: `solid`, `dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`, `none`, `hidden`.
+  * **Multi-Side Shorthands**: 1, 2, 3, and 4-value syntax support for `border-style` (e.g. `border-style: dotted dashed solid double`), `border-width`, `border-color`, `margin`, and `padding`.
+  * **Vector Painting**: Pixel-perfect vector rendering powered by Unity UI Toolkit `Painter2D`.
+* **CSS Background Engine**:
+  * **`background-image: url(...)`**: Native support for project assets and external textures.
+  * **`background-attachment`**: `fixed` (pins background to viewport frame) and `scroll` (scrolls with content layer).
+  * **`background-repeat`**: `no-repeat`, `repeat`, `repeat-x`, `repeat-y`.
+  * **`background-position`**: Keywords (`right top`, `center`, `left bottom`) and lengths/percentages (`50% 50%`, `10px 20px`).
+* **HTML5 Canvas 2D & SVG Vector Engine**:
+  * **`<canvas>` 2D Context**: Full `getContext('2d')` API (`fillRect`, `strokeRect`, `beginPath`, `arc`, `lineTo`, `fill`, `stroke`, `fillStyle`, `strokeStyle`, `clear`).
+  * **SVG Vector Engine**: Direct inline `<svg>` rendering (`<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`, `<polygon>`).
+* **HTML5 Audio & Video Media**:
+  * **`<video>` & `<audio>`**: Native media element integration with Unity `VideoPlayer` and `AudioSource`, complete with JS control methods (`play()`, `pause()`, `volume`, `src`).
+* **Modern Web APIs & Web Workers**:
+  * **Web Workers**: Multi-threaded JS background execution (`new Worker()`, `postMessage()`, `onmessage`, `terminate()`).
+  * **HTML5 Drag & Drop**: Native UI Toolkit drag-and-drop integration (`draggable="true"`, `ondragstart`, `ondragover`, `ondrop`, `dataTransfer`).
+  * **Web Storage & APIs**: `localStorage`, `sessionStorage`, `navigator.geolocation`, and `EventSource` (SSE).
+* **HTML5 Forms & Actions**:
   * Form Elements: `<form>`, `<fieldset>`, `<legend>`, `<label>`, `<input>`, `<select>`, `<option>`, `<optgroup>`, `<textarea>`, `<button>`, `<datalist>`, `<output>`.
   * Form Attributes: `action`, `method` (GET/POST), `target` (`_blank`/`_self`), `novalidate`, `name`.
   * Form Actions & Validation: `GET` query parameter encoding (`/action_page?fname=John&lname=Doe`), `target="_blank"` browser launching, `required` field validation pass, `submit` & `reset` event dispatching, and `formaction` / `formmethod` button overrides.
@@ -29,6 +47,7 @@
   * **Math Functions**: `calc(100% - 20px)`, `min()`, `max()`, `clamp()`.
   * **Advanced Selectors**: Combinators (`>`, `+`, `~`), Attribute Selectors (`[type="text"]`, `[disabled]`), and Pseudo-classes (`:first-child`, `:last-child`, `:nth-child`, `:hover`, `:active`, `:focus`).
   * **Cascade & Specificity**: `!important` precedence and specificity calculation.
+  * **Comments & Inline Styles**: CSS `/* comment */` parsing and `<style>` inline block authoring.
 * **Native `@keyframes` Animations**: 60 FPS real-time keyframe interpolation for `opacity`, `background-color`, `color`, `rotate`, `scale`, `width`, and `height`.
 * **Linear Gradients & Translucent Glassmorphism**:
   * `linear-gradient(...)` multi-color bilinear texture generator.
@@ -77,6 +96,8 @@ Create a folder inside your project (e.g., `Assets/WebUIBridge/Samples/Showcase/
 <body>
     <div class="container">
         <h1 class="title">Hello, WebUI Bridge!</h1>
+        <p class="dotted">A dotted border paragraph.</p>
+        <p class="mix">A mixed 4-side border paragraph.</p>
         <form action="/action_page" target="_blank">
             <input type="text" name="username" placeholder="Enter name..." required />
             <button type="submit" class="btn">Submit</button>
@@ -101,18 +122,33 @@ body {
     align-items: center;
     justify-content: center;
     background: var(--bg-gradient);
+    background-attachment: fixed;
 }
 
 .container {
     width: 380px;
     padding: 30px;
     background-color: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.35);
+    border-style: solid;
     border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.35);
     border-radius: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
+}
+
+.dotted {
+    border-style: dotted;
+    border-color: #ffffff;
+    padding: 10px;
+}
+
+.mix {
+    border-style: dotted dashed solid double;
+    border-width: 3px;
+    border-color: #ff8c00;
+    padding: 10px;
 }
 
 .title {
@@ -158,6 +194,12 @@ Press **Play** in Unity. Your HTML/CSS UI will render as native UI Toolkit `Visu
 
 | Category | Supported Features & Properties |
 | :--- | :--- |
+| **CSS Borders** | `border-style`: `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset`, `outset`, `none`, `hidden`, multi-side `mix` (`border-style: dotted dashed solid double`) |
+| **CSS Backgrounds** | `background-image: url(...)`, `background-attachment: fixed/scroll`, `background-repeat`, `background-position` |
+| **Shorthands & Dimensions** | 1, 2, 3, 4-value syntax for `margin`, `padding`, `border-width`, `border-color`, `border-style` |
+| **Canvas & SVG** | `<canvas>` 2D context (`fillRect`, `strokeRect`, `arc`, `fill`, `stroke`), inline `<svg>` rendering (`<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`) |
+| **Media Elements** | `<video>`, `<audio>` with Unity VideoPlayer & AudioSource interop and JS control API (`play()`, `pause()`, `volume`) |
+| **Web APIs & Workers** | `new Worker()`, HTML5 Drag & Drop (`draggable`, `ondragstart`, `ondrop`), `localStorage`, `sessionStorage`, `navigator.geolocation`, `EventSource` (SSE) |
 | **Form Controls** | `<form>`, `<fieldset>`, `<legend>`, `<label>`, `<input>`, `<select>`, `<option>`, `<optgroup>`, `<textarea>`, `<button>`, `<output>`, `<datalist>` |
 | **Input Types** | `text`, `password`, `email`, `url`, `tel`, `number`, `range`, `color`, `date`, `file`, `checkbox`, `radio` (grouping), `hidden`, `submit`, `reset`, `button`, `image` |
 | **Form Actions & Attributes** | `action`, `method` (GET/POST), `target` (`_blank`/`_self`), `required` validation, `novalidate`, `placeholder`, `disabled`, `readonly`, `maxlength`, `min`, `max`, `step` |
@@ -184,16 +226,22 @@ graph TD
     DOMTree --> Renderer[WebUIRenderer]
     StyleEngine --> Renderer
 
+    Renderer --> CustomBorderRenderer[WebUICustomBorderRenderer]
     Renderer --> UIToolkit[Unity VisualElement Tree]
+    CustomBorderRenderer --> UIToolkit
+
     JintRuntime <--> EventSystem[WebUIEventSystem]
     EventSystem <--> UIToolkit
 ```
 
 ### Core C# Runtime Classes
 * **`WebUIRenderer`**: Translates HTML DOM nodes into Unity UI Toolkit `VisualElement` nodes.
+* **`WebUICustomBorderRenderer`**: Renders custom vector border styles (`dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`) using UI Toolkit `Painter2D`.
 * **`HTMLEntityDecoder`**: Decodes W3C named and numeric HTML entities.
 * **`WebUIStyleEngine`**: Cascades CSS styles, evaluates specificity, media queries, and resolves `var()` variables.
 * **`WebUIAnimationEngine`**: Runs 60 FPS `@keyframes` animations directly on UI Toolkit `VisualElement.style`.
+* **`Canvas2DContext` & `SVGRenderer`**: Renders 2D canvas drawing calls and inline SVG vector paths.
+* **`WebUIMediaEngine`**: Bridges HTML5 `<video>` and `<audio>` tags to Unity's native `VideoPlayer` and `AudioSource`.
 * **`JintJavaScriptRuntime`**: Sandboxed JavaScript environment executing DOM interactions and event listeners.
 * **`WebUIEventSystem`**: Manages event dispatching, button clicks, link navigation, form validation, and Form Action execution.
 
