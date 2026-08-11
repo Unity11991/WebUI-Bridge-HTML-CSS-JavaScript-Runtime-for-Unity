@@ -477,7 +477,7 @@ namespace WebUIBridge.Runtime.JavaScript
                 if (!document.documentElement) { document.documentElement = document.body || { style: { fontSize: '16px' } }; }
             ");
 
-            if (!_engine.HasGlobalProperty("alert"))
+            if (_engine.GetValue("alert").IsUndefined())
             {
                 _engine.SetValue("alert", new Action<object>(msg => {
                     string str = msg?.ToString() ?? "";
@@ -487,7 +487,7 @@ namespace WebUIBridge.Runtime.JavaScript
 #endif
                 }));
             }
-            if (!_engine.HasGlobalProperty("confirm"))
+            if (_engine.GetValue("confirm").IsUndefined())
             {
                 _engine.SetValue("confirm", new Func<object, bool>(msg => {
                     string str = msg?.ToString() ?? "";
@@ -499,7 +499,7 @@ namespace WebUIBridge.Runtime.JavaScript
 #endif
                 }));
             }
-            if (!_engine.HasGlobalProperty("prompt"))
+            if (_engine.GetValue("prompt").IsUndefined())
             {
                 _engine.SetValue("prompt", new Func<object, object, string>((msg, def) => {
                     string str = msg?.ToString() ?? "";
