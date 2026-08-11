@@ -48,10 +48,31 @@ namespace WebUIBridge.Runtime.Fonts
             try
             {
                 Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
-                if (osFont != null)
+                if (osFont != null && osFont.fontNames != null && osFont.fontNames.Length > 0)
                 {
                     _fontCache[cleanName] = osFont;
                     return osFont;
+                }
+            }
+            catch { }
+
+            return GetDefaultBuiltinFont();
+        }
+
+        public static Font? GetDefaultBuiltinFont()
+        {
+            if (_fontCache.TryGetValue("Default", out var cachedDefault) && cachedDefault != null)
+            {
+                return cachedDefault;
+            }
+
+            try
+            {
+                Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (font != null)
+                {
+                    _fontCache["Default"] = font;
+                    return font;
                 }
             }
             catch { }

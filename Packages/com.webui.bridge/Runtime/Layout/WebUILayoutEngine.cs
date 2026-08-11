@@ -211,13 +211,13 @@ namespace WebUIBridge.Runtime.Layout
                     if (fontAsset != null && ve != null)
                     {
                         ve.style.unityFont = fontAsset;
-                        ve.style.unityFontDefinition = new FontDefinition { font = fontAsset };
+                        ve.style.unityFontDefinition = FontDefinition.FromFont(fontAsset);
                         foreach (var c in ve.Children())
                         {
                             if (c != null)
                             {
                                 c.style.unityFont = fontAsset;
-                                c.style.unityFontDefinition = new FontDefinition { font = fontAsset };
+                                c.style.unityFontDefinition = FontDefinition.FromFont(fontAsset);
                             }
                         }
                     }
