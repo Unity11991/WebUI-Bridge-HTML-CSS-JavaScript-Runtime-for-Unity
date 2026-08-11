@@ -1274,46 +1274,42 @@ namespace WebUIBridge.Runtime.Layout
 
             if (side == "top" || side == "all")
             {
-                if (s.borderTopWidth.keyword != StyleKeyword.Undefined && s.borderTopWidth.value == 0 && defaultWidth > 0) s.borderTopWidth = defaultWidth;
-                else if (s.borderTopWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderTopWidth = defaultWidth;
+                if (s.borderTopWidth.value == 0 && defaultWidth > 0) s.borderTopWidth = defaultWidth;
                 if (defaultWidth == 0) s.borderTopWidth = 0f;
 
                 if (styleVal == "inset" || styleVal == "groove") s.borderTopColor = MultiplyColor(curColor, 0.6f);
                 else if (styleVal == "outset" || styleVal == "ridge") s.borderTopColor = LightenColor(curColor, 0.3f);
-                else if (s.borderTopColor.keyword == StyleKeyword.Undefined || s.borderTopColor.value == Color.clear) s.borderTopColor = curColor;
+                else if (s.borderTopColor.value == Color.clear || s.borderTopColor.value.a == 0) s.borderTopColor = curColor;
             }
 
             if (side == "right" || side == "all")
             {
-                if (s.borderRightWidth.keyword != StyleKeyword.Undefined && s.borderRightWidth.value == 0 && defaultWidth > 0) s.borderRightWidth = defaultWidth;
-                else if (s.borderRightWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderRightWidth = defaultWidth;
+                if (s.borderRightWidth.value == 0 && defaultWidth > 0) s.borderRightWidth = defaultWidth;
                 if (defaultWidth == 0) s.borderRightWidth = 0f;
 
                 if (styleVal == "inset" || styleVal == "groove") s.borderRightColor = LightenColor(curColor, 0.3f);
                 else if (styleVal == "outset" || styleVal == "ridge") s.borderRightColor = MultiplyColor(curColor, 0.6f);
-                else if (s.borderRightColor.keyword == StyleKeyword.Undefined || s.borderRightColor.value == Color.clear) s.borderRightColor = curColor;
+                else if (s.borderRightColor.value == Color.clear || s.borderRightColor.value.a == 0) s.borderRightColor = curColor;
             }
 
             if (side == "bottom" || side == "all")
             {
-                if (s.borderBottomWidth.keyword != StyleKeyword.Undefined && s.borderBottomWidth.value == 0 && defaultWidth > 0) s.borderBottomWidth = defaultWidth;
-                else if (s.borderBottomWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderBottomWidth = defaultWidth;
+                if (s.borderBottomWidth.value == 0 && defaultWidth > 0) s.borderBottomWidth = defaultWidth;
                 if (defaultWidth == 0) s.borderBottomWidth = 0f;
 
                 if (styleVal == "inset" || styleVal == "groove") s.borderBottomColor = LightenColor(curColor, 0.3f);
                 else if (styleVal == "outset" || styleVal == "ridge") s.borderBottomColor = MultiplyColor(curColor, 0.6f);
-                else if (s.borderBottomColor.keyword == StyleKeyword.Undefined || s.borderBottomColor.value == Color.clear) s.borderBottomColor = curColor;
+                else if (s.borderBottomColor.value == Color.clear || s.borderBottomColor.value.a == 0) s.borderBottomColor = curColor;
             }
 
             if (side == "left" || side == "all")
             {
-                if (s.borderLeftWidth.keyword != StyleKeyword.Undefined && s.borderLeftWidth.value == 0 && defaultWidth > 0) s.borderLeftWidth = defaultWidth;
-                else if (s.borderLeftWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderLeftWidth = defaultWidth;
+                if (s.borderLeftWidth.value == 0 && defaultWidth > 0) s.borderLeftWidth = defaultWidth;
                 if (defaultWidth == 0) s.borderLeftWidth = 0f;
 
                 if (styleVal == "inset" || styleVal == "groove") s.borderLeftColor = MultiplyColor(curColor, 0.6f);
                 else if (styleVal == "outset" || styleVal == "ridge") s.borderLeftColor = LightenColor(curColor, 0.3f);
-                else if (s.borderLeftColor.keyword == StyleKeyword.Undefined || s.borderLeftColor.value == Color.clear) s.borderLeftColor = curColor;
+                else if (s.borderLeftColor.value == Color.clear || s.borderLeftColor.value.a == 0) s.borderLeftColor = curColor;
             }
 
             if (ve != null)
@@ -1323,26 +1319,26 @@ namespace WebUIBridge.Runtime.Layout
                 if (side == "top" || side == "all")
                 {
                     bd.TopStyle = styleVal;
-                    bd.TopWidth = (s.borderTopWidth.keyword != StyleKeyword.Undefined) ? s.borderTopWidth.value : defaultWidth;
-                    bd.TopColor = (s.borderTopColor.keyword != StyleKeyword.Undefined && s.borderTopColor.value != Color.clear) ? s.borderTopColor.value : curColor;
+                    bd.TopWidth = s.borderTopWidth.value > 0 ? s.borderTopWidth.value : defaultWidth;
+                    bd.TopColor = (s.borderTopColor.value != Color.clear && s.borderTopColor.value.a > 0) ? s.borderTopColor.value : curColor;
                 }
                 if (side == "right" || side == "all")
                 {
                     bd.RightStyle = styleVal;
-                    bd.RightWidth = (s.borderRightWidth.keyword != StyleKeyword.Undefined) ? s.borderRightWidth.value : defaultWidth;
-                    bd.RightColor = (s.borderRightColor.keyword != StyleKeyword.Undefined && s.borderRightColor.value != Color.clear) ? s.borderRightColor.value : curColor;
+                    bd.RightWidth = s.borderRightWidth.value > 0 ? s.borderRightWidth.value : defaultWidth;
+                    bd.RightColor = (s.borderRightColor.value != Color.clear && s.borderRightColor.value.a > 0) ? s.borderRightColor.value : curColor;
                 }
                 if (side == "bottom" || side == "all")
                 {
                     bd.BottomStyle = styleVal;
-                    bd.BottomWidth = (s.borderBottomWidth.keyword != StyleKeyword.Undefined) ? s.borderBottomWidth.value : defaultWidth;
-                    bd.BottomColor = (s.borderBottomColor.keyword != StyleKeyword.Undefined && s.borderBottomColor.value != Color.clear) ? s.borderBottomColor.value : curColor;
+                    bd.BottomWidth = s.borderBottomWidth.value > 0 ? s.borderBottomWidth.value : defaultWidth;
+                    bd.BottomColor = (s.borderBottomColor.value != Color.clear && s.borderBottomColor.value.a > 0) ? s.borderBottomColor.value : curColor;
                 }
                 if (side == "left" || side == "all")
                 {
                     bd.LeftStyle = styleVal;
-                    bd.LeftWidth = (s.borderLeftWidth.keyword != StyleKeyword.Undefined) ? s.borderLeftWidth.value : defaultWidth;
-                    bd.LeftColor = (s.borderLeftColor.keyword != StyleKeyword.Undefined && s.borderLeftColor.value != Color.clear) ? s.borderLeftColor.value : curColor;
+                    bd.LeftWidth = s.borderLeftWidth.value > 0 ? s.borderLeftWidth.value : defaultWidth;
+                    bd.LeftColor = (s.borderLeftColor.value != Color.clear && s.borderLeftColor.value.a > 0) ? s.borderLeftColor.value : curColor;
                 }
 
                 if (bd.RequiresCustomRenderer)
@@ -1421,8 +1417,11 @@ namespace WebUIBridge.Runtime.Layout
 
         private static Color GetEffectiveBorderColor(IStyle s, string side)
         {
-            if (s.borderTopColor.keyword != StyleKeyword.Undefined && s.borderTopColor.value != Color.clear) return s.borderTopColor.value;
-            if (s.color.keyword != StyleKeyword.Undefined && s.color.value != Color.clear) return s.color.value;
+            if (side == "top" && s.borderTopColor.value.a > 0 && s.borderTopColor.value != Color.clear) return s.borderTopColor.value;
+            if (side == "right" && s.borderRightColor.value.a > 0 && s.borderRightColor.value != Color.clear) return s.borderRightColor.value;
+            if (side == "bottom" && s.borderBottomColor.value.a > 0 && s.borderBottomColor.value != Color.clear) return s.borderBottomColor.value;
+            if (side == "left" && s.borderLeftColor.value.a > 0 && s.borderLeftColor.value != Color.clear) return s.borderLeftColor.value;
+            if (s.color.value.a > 0 && s.color.value != Color.clear) return s.color.value;
             return new Color(0.2f, 0.2f, 0.2f, 1f);
         }
 
