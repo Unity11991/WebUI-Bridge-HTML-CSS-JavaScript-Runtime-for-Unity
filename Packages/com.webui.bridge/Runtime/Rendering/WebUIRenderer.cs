@@ -341,6 +341,16 @@ namespace WebUIBridge.Runtime.Rendering
                 }
             }
 
+            if (elem.HasAttribute("width") && ParseLength(elem.GetAttribute("width"), out float attrW))
+            {
+                ve.style.width = attrW;
+            }
+
+            if (elem.HasAttribute("height") && ParseLength(elem.GetAttribute("height"), out float attrH))
+            {
+                ve.style.height = attrH;
+            }
+
             ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
             return ve;
         }
