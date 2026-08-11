@@ -232,6 +232,26 @@ namespace WebUIBridge.Runtime.JavaScript
             }
         }
 
+        public string innerHTML
+        {
+            get => Element.InnerHTML;
+            set
+            {
+                Element.InnerHTML = value;
+                Element.UpdateBoundVisualElementText(value);
+            }
+        }
+
+        public string value
+        {
+            get => Element.GetAttribute("value");
+            set
+            {
+                Element.SetAttribute("value", value);
+                Element.UpdateBoundVisualElementText(value);
+            }
+        }
+
         public string className
         {
             get => Element.ClassList.ToString();

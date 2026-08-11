@@ -3,30 +3,18 @@
 
 <body>
 
-    <h2>Use of The class Attribute in JavaScript</h2>
-    <p>Click the button to hide all elements with class name "city":</p>
+    <h2>Using The id Attribute in JavaScript</h2>
+    <p>JavaScript can access an element with a specified id by using the getElementById() method:</p>
 
-    <button onclick="myFunction()">Hide elements</button>
-
-    <h2 class="city">London</h2>
-    <p>London is the capital of England.</p>
-
-    <h2 class="city">Paris</h2>
-    <p>Paris is the capital of France.</p>
-
-    <h2 class="city">Tokyo</h2>
-    <p>Tokyo is the capital of Japan.</p>
+    <h1 id="myHeader">Hello World!</h1>
+    <button onclick="displayResult()">Change text</button>
 
     <script>
-        function myFunction() {
-            var x = document.getElementsByClassName("city");
-            for (var i = 0; i < x.length; i++) {
-                x[i].style.display = "none";
-            }
+        function displayResult() {
+            document.getElementById("myHeader").innerHTML = "Have a nice day!";
         }
     </script>
 
 </body>
-
 
 </html>
