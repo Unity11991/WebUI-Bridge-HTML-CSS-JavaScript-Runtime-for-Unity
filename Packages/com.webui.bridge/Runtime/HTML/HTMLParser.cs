@@ -33,25 +33,30 @@ namespace WebUIBridge.Runtime.HTML
                         break;
 
                     case HTMLTokenType.StartTag:
-                        var elem = doc.CreateElement(token.TagName);
-                        foreach (var attr in token.Attributes)
+                        if (token.TagName.Equals("body", StringComparison.OrdinalIgnoreCase))
                         {
-                            elem.SetAttribute(attr.Key, attr.Value);
+                            foreach (var attr in token.Attributes)
+                            {
+                                doc.Body.SetAttribute(attr.Key, attr.Value);
+                            }
                         }
+                        else if (!token.TagName.Equals("html", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var elem = doc.CreateElement(token.TagName);
+                            foreach (var attr in token.Attributes)
+                            {
+                                elem.SetAttribute(attr.Key, attr.Value);
+                            }
 
-                        if (stack.Count > 0)
-                        {
-                            stack.Peek().AppendChild(elem);
-                        }
+                            if (stack.Count > 0)
+                            {
+                                stack.Peek().AppendChild(elem);
+                            }
 
-                        if (token.TagName.Equals("head", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Merge head elements into doc.Head
-                        }
-                        else if (!token.TagName.Equals("html", StringComparison.OrdinalIgnoreCase) &&
-                                 !token.TagName.Equals("body", StringComparison.OrdinalIgnoreCase))
-                        {
-                            stack.Push(elem);
+                            if (!token.TagName.Equals("head", StringComparison.OrdinalIgnoreCase))
+                            {
+                                stack.Push(elem);
+                            }
                         }
                         break;
 
