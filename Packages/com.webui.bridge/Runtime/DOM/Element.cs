@@ -179,9 +179,46 @@ namespace WebUIBridge.Runtime.DOM
 
             if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
             {
-                var singleDecl = new WebUIBridge.Runtime.Style.CSSStyleDeclaration();
-                singleDecl.SetProperty(key, val);
-                WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(singleDecl, ve);
+                if (key == "display")
+                {
+                    if (val == "none") ve.style.display = UnityEngine.UIElements.DisplayStyle.None;
+                    else ve.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+                }
+                else if (key == "background-color" && WebUIBridge.Runtime.Layout.WebUILayoutEngine.ParseColor(val, out UnityEngine.Color bg))
+                {
+                    ve.style.backgroundColor = bg;
+                }
+                else if (key == "opacity" && float.TryParse(val, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float op))
+                {
+                    ve.style.opacity = op;
+                }
+                else if (key == "color" && WebUIBridge.Runtime.Layout.WebUILayoutEngine.ParseColor(val, out UnityEngine.Color fg))
+                {
+                    ve.style.color = fg;
+                }
+            }
+        }
+
+        public List<Element> GetElementsByClassName(string className)
+        {
+            var list = new List<Element>();
+            if (string.IsNullOrWhiteSpace(className)) return list;
+            CollectElementsByClassName(this, className.Trim(), list);
+            return list;
+        }
+
+        private static void CollectElementsByClassName(Node parentNode, string className, List<Element> result)
+        {
+            foreach (var child in parentNode.ChildNodes)
+            {
+                if (child is Element elem)
+                {
+                    if (elem.ClassList.Contains(className))
+                    {
+                        result.Add(elem);
+                    }
+                    CollectElementsByClassName(elem, className, result);
+                }
             }
         }
 
@@ -193,18 +230,6 @@ namespace WebUIBridge.Runtime.DOM
         public List<Element> QuerySelectorAll(string selector)
         {
             return SelectorEngine.QuerySelectorAll(this, selector);
-        }
-
-        public List<Element> GetElementsByTagName(string tagName)
-        {
-            return QuerySelectorAll(tagName);
-        }
-
-        public List<Element> GetElementsByClassName(string className)
-        {
-            if (string.IsNullOrWhiteSpace(className)) return new List<Element>();
-            string selector = "." + className.Trim();
-            return QuerySelectorAll(selector);
         }
 
         public string InnerHTML

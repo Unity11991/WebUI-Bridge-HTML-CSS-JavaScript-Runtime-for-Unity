@@ -42,6 +42,14 @@ namespace WebUIBridge.Runtime.JavaScript
             return result.ToArray();
         }
 
+        public ElementJSProxy[] getElementsByName(string name)
+        {
+            var elems = _document.GetElementsByName(name);
+            var result = new List<ElementJSProxy>();
+            foreach (var el in elems) result.Add(_bridge.WrapElement(el));
+            return result.ToArray();
+        }
+
         public ElementJSProxy? querySelector(string selector)
         {
             var elem = _document.QuerySelector(selector);
@@ -306,9 +314,9 @@ namespace WebUIBridge.Runtime.JavaScript
             return arr;
         }
 
-        public ElementJSProxy[] getElementsByTagName(string tag)
+        public ElementJSProxy[] getElementsByClassName(string className)
         {
-            var matches = Element.GetElementsByTagName(tag);
+            var matches = Element.GetElementsByClassName(className);
             var arr = new ElementJSProxy[matches.Count];
             for (int i = 0; i < matches.Count; i++)
             {
@@ -317,9 +325,9 @@ namespace WebUIBridge.Runtime.JavaScript
             return arr;
         }
 
-        public ElementJSProxy[] getElementsByClassName(string className)
+        public ElementJSProxy[] getElementsByTagName(string tagName)
         {
-            var matches = Element.GetElementsByClassName(className);
+            var matches = Element.QuerySelectorAll(tagName);
             var arr = new ElementJSProxy[matches.Count];
             for (int i = 0; i < matches.Count; i++)
             {

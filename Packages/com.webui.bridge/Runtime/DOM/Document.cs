@@ -64,9 +64,18 @@ namespace WebUIBridge.Runtime.DOM
 
         public List<Element> GetElementsByClassName(string className)
         {
-            if (string.IsNullOrWhiteSpace(className)) return new List<Element>();
-            string selector = "." + className.Trim();
-            return QuerySelectorAll(selector);
+            if (Body == null) return new List<Element>();
+            var result = Body.GetElementsByClassName(className);
+            if (Body.ClassList.Contains(className))
+            {
+                result.Insert(0, Body);
+            }
+            return result;
+        }
+
+        public List<Element> GetElementsByName(string name)
+        {
+            return QuerySelectorAll($"[name=\"{name}\"]");
         }
     }
 }
