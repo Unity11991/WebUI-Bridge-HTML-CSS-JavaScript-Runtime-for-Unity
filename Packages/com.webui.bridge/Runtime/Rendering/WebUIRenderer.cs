@@ -101,6 +101,7 @@ namespace WebUIBridge.Runtime.Rendering
             if (rootVe != null)
             {
                 UpdateBodyCanvasBackground(document, rootVe, scrollView, styleEngine);
+                WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyMarginCollapse(rootVe);
                 scrollView.Add(rootVe);
             }
 

@@ -142,37 +142,59 @@ namespace WebUIBridge.Runtime.Layout
 
                 // Dimensions
                 case "width":
-                    if (TryParseLength(val, out Length w)) s.width = w;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.width = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length w)) s.width = w;
                     break;
 
                 case "height":
-                    if (TryParseLength(val, out Length h)) s.height = h;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.height = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length h)) s.height = h;
                     break;
 
                 case "min-width":
-                    if (TryParseLength(val, out Length minW)) s.minWidth = minW;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minWidth = StyleKeyword.Auto;
+                    else if (val == "none") s.minWidth = StyleKeyword.None;
+                    else if (TryParseLength(val, out Length minW)) s.minWidth = minW;
                     break;
 
                 case "min-height":
-                    if (TryParseLength(val, out Length minH)) s.minHeight = minH;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minHeight = StyleKeyword.Auto;
+                    else if (val == "none") s.minHeight = StyleKeyword.None;
+                    else if (TryParseLength(val, out Length minH)) s.minHeight = minH;
                     break;
 
                 case "max-width":
-                    if (TryParseLength(val, out Length maxW)) s.maxWidth = maxW;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxWidth = StyleKeyword.Auto;
+                    else if (val == "none") s.maxWidth = StyleKeyword.None;
+                    else if (TryParseLength(val, out Length maxW)) s.maxWidth = maxW;
                     break;
 
                 case "max-height":
-                    if (TryParseLength(val, out Length maxH)) s.maxHeight = maxH;
+                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxHeight = StyleKeyword.Auto;
+                    else if (val == "none") s.maxHeight = StyleKeyword.None;
+                    else if (TryParseLength(val, out Length maxH)) s.maxHeight = maxH;
                     break;
 
                 // Margins & Padding
                 case "margin":
                     ApplyFourSidesLength(val, (t, r, b, l) => { s.marginTop = t; s.marginRight = r; s.marginBottom = b; s.marginLeft = l; });
                     break;
-                case "margin-top": if (TryParseLength(val, out Length mt)) s.marginTop = mt; break;
-                case "margin-bottom": if (TryParseLength(val, out Length mb)) s.marginBottom = mb; break;
-                case "margin-left": if (TryParseLength(val, out Length ml)) s.marginLeft = ml; break;
-                case "margin-right": if (TryParseLength(val, out Length mr)) s.marginRight = mr; break;
+                case "margin-top":
+                    if (val == "auto") s.marginTop = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length mt)) s.marginTop = mt;
+                    break;
+                case "margin-bottom":
+                    if (val == "auto") s.marginBottom = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length mb)) s.marginBottom = mb;
+                    break;
+                case "margin-left":
+                    if (val == "auto") s.marginLeft = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length ml)) s.marginLeft = ml;
+                    break;
+                case "margin-right":
+                    if (val == "auto") s.marginRight = StyleKeyword.Auto;
+                    else if (TryParseLength(val, out Length mr)) s.marginRight = mr;
+                    break;
 
                 case "padding":
                     ApplyFourSidesLength(val, (t, r, b, l) => { s.paddingTop = t; s.paddingRight = r; s.paddingBottom = b; s.paddingLeft = l; });
@@ -181,6 +203,10 @@ namespace WebUIBridge.Runtime.Layout
                 case "padding-bottom": if (TryParseLength(val, out Length pb)) s.paddingBottom = pb; break;
                 case "padding-left": if (TryParseLength(val, out Length pl)) s.paddingLeft = pl; break;
                 case "padding-right": if (TryParseLength(val, out Length pr)) s.paddingRight = pr; break;
+
+                case "box-sizing":
+                    // Stored in CSSStyleDeclaration for box-sizing engine calculation
+                    break;
 
                 // Position
                 case "position":
@@ -1433,6 +1459,35 @@ namespace WebUIBridge.Runtime.Layout
             {
                 s.borderTopLeftRadius = rTl4; s.borderTopRightRadius = rTr4;
                 s.borderBottomRightRadius = rBr4; s.borderBottomLeftRadius = rBl4;
+            }
+        }
+
+        public static void ApplyMarginCollapse(VisualElement container)
+        {
+            if (container == null || container.childCount <= 1) return;
+
+            float previousBottomMargin = 0f;
+            for (int i = 0; i < container.childCount; i++)
+            {
+                var child = container.ElementAt(i);
+                if (child == null || child.style.display.value == DisplayStyle.None || child.style.position.value == Position.Absolute)
+                    continue;
+
+                float currentTopMargin = (child.style.marginTop.keyword == StyleKeyword.Undefined && !child.style.marginTop.value.unit.Equals(LengthUnit.Percent)) ? child.style.marginTop.value.value : 0f;
+                float currentBottomMargin = (child.style.marginBottom.keyword == StyleKeyword.Undefined && !child.style.marginBottom.value.unit.Equals(LengthUnit.Percent)) ? child.style.marginBottom.value.value : 0f;
+
+                if (i > 0 && previousBottomMargin > 0 && currentTopMargin > 0)
+                {
+                    float collapsedTop = Mathf.Max(0f, currentTopMargin - previousBottomMargin);
+                    child.style.marginTop = collapsedTop;
+                }
+
+                previousBottomMargin = currentBottomMargin;
+
+                if (child.childCount > 1)
+                {
+                    ApplyMarginCollapse(child);
+                }
             }
         }
 
