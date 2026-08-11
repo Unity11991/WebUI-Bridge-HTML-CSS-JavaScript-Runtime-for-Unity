@@ -22,7 +22,13 @@ namespace WebUIBridge.Runtime.Fonts
             { "georgia", "Georgia" },
             { "trebuchet", "Trebuchet MS" },
             { "impact", "Impact" },
-            { "comic sans", "Comic Sans MS" }
+            { "comic sans", "Comic Sans MS" },
+            { "cursive", "Comic Sans MS" },
+            { "handwriting", "Segoe Script" },
+            { "script", "Brush Script MT" },
+            { "pacifico", "Comic Sans MS" },
+            { "dancing script", "Comic Sans MS" },
+            { "caveat", "Comic Sans MS" }
         };
 
         public static Font? GetFont(string fontFamilyName)
