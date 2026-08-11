@@ -27,6 +27,18 @@ namespace WebUIBridge.Runtime.Rendering
             (RightWidth > 0 && RightStyle != "none" && RightStyle != "hidden") ||
             (BottomWidth > 0 && BottomStyle != "none" && BottomStyle != "hidden") ||
             (LeftWidth > 0 && LeftStyle != "none" && LeftStyle != "hidden");
+
+        public bool RequiresCustomRenderer =>
+            IsCustomStyle(TopStyle) || IsCustomStyle(RightStyle) ||
+            IsCustomStyle(BottomStyle) || IsCustomStyle(LeftStyle);
+
+        private static bool IsCustomStyle(string st)
+        {
+            if (string.IsNullOrEmpty(st)) return false;
+            st = st.ToLowerInvariant().Trim();
+            return st == "dotted" || st == "dashed" || st == "double" ||
+                   st == "groove" || st == "ridge" || st == "inset" || st == "outset";
+        }
     }
 
     public static class WebUICustomBorderRenderer
@@ -56,7 +68,7 @@ namespace WebUIBridge.Runtime.Rendering
         private static void OnGenerateVisualContent(MeshGenerationContext mgc)
         {
             VisualElement ve = mgc.visualElement;
-            if (!_borderMap.TryGetValue(ve, out var data) || data == null || !data.HasBorder) return;
+            if (!_borderMap.TryGetValue(ve, out var data) || data == null || !data.RequiresCustomRenderer) return;
 
             Rect rect = ve.contentRect;
             float w = rect.width;
@@ -69,19 +81,43 @@ namespace WebUIBridge.Runtime.Rendering
             float x1 = rect.x + w;
             float y1 = rect.y + h;
 
+            float rtl = Mathf.Max(0f, ve.resolvedStyle.borderTopLeftRadius);
+            float rtr = Mathf.Max(0f, ve.resolvedStyle.borderTopRightRadius);
+            float rbr = Mathf.Max(0f, ve.resolvedStyle.borderBottomRightRadius);
+            float rbl = Mathf.Max(0f, ve.resolvedStyle.borderBottomLeftRadius);
+
             var painter = mgc.painter2D;
 
             // Render Top Border
-            DrawBorderEdge(painter, "top", data.TopStyle, data.TopWidth, data.TopColor, x0, y0 + data.TopWidth * 0.5f, x1, y0 + data.TopWidth * 0.5f);
+            DrawBorderEdge(painter, "top", data.TopStyle, data.TopWidth, data.TopColor, x0 + rtl, y0 + data.TopWidth * 0.5f, x1 - rtr, y0 + data.TopWidth * 0.5f);
+            if (rtr > 0 && data.TopWidth > 0 && data.TopStyle != "none" && data.TopStyle != "hidden")
+                DrawCornerArc(painter, new Vector2(x1 - rtr, y0 + rtr), rtr - data.TopWidth * 0.5f, -Mathf.PI * 0.5f, 0f, data.TopWidth, data.TopColor);
 
             // Render Right Border
-            DrawBorderEdge(painter, "right", data.RightStyle, data.RightWidth, data.RightColor, x1 - data.RightWidth * 0.5f, y0, x1 - data.RightWidth * 0.5f, y1);
+            DrawBorderEdge(painter, "right", data.RightStyle, data.RightWidth, data.RightColor, x1 - data.RightWidth * 0.5f, y0 + rtr, x1 - data.RightWidth * 0.5f, y1 - rbr);
+            if (rbr > 0 && data.RightWidth > 0 && data.RightStyle != "none" && data.RightStyle != "hidden")
+                DrawCornerArc(painter, new Vector2(x1 - rbr, y1 - rbr), rbr - data.RightWidth * 0.5f, 0f, Mathf.PI * 0.5f, data.RightWidth, data.RightColor);
 
             // Render Bottom Border
-            DrawBorderEdge(painter, "bottom", data.BottomStyle, data.BottomWidth, data.BottomColor, x1, y1 - data.BottomWidth * 0.5f, x0, y1 - data.BottomWidth * 0.5f);
+            DrawBorderEdge(painter, "bottom", data.BottomStyle, data.BottomWidth, data.BottomColor, x1 - rbr, y1 - data.BottomWidth * 0.5f, x0 + rbl, y1 - data.BottomWidth * 0.5f);
+            if (rbl > 0 && data.BottomWidth > 0 && data.BottomStyle != "none" && data.BottomStyle != "hidden")
+                DrawCornerArc(painter, new Vector2(x0 + rbl, y1 - rbl), rbl - data.BottomWidth * 0.5f, Mathf.PI * 0.5f, Mathf.PI, data.BottomWidth, data.BottomColor);
 
             // Render Left Border
-            DrawBorderEdge(painter, "left", data.LeftStyle, data.LeftWidth, data.LeftColor, x0 + data.LeftWidth * 0.5f, y1, x0 + data.LeftWidth * 0.5f, y0);
+            DrawBorderEdge(painter, "left", data.LeftStyle, data.LeftWidth, data.LeftColor, x0 + data.LeftWidth * 0.5f, y1 - rbl, x0 + data.LeftWidth * 0.5f, y0 + rtl);
+            if (rtl > 0 && data.LeftWidth > 0 && data.LeftStyle != "none" && data.LeftStyle != "hidden")
+                DrawCornerArc(painter, new Vector2(x0 + rtl, y0 + rtl), rtl - data.LeftWidth * 0.5f, Mathf.PI, Mathf.PI * 1.5f, data.LeftWidth, data.LeftColor);
+        }
+
+        private static void DrawCornerArc(Painter2D painter, Vector2 center, float radius, float startAngle, float endAngle, float width, Color color)
+        {
+            if (radius <= 0 || width <= 0 || color.a <= 0) return;
+            painter.strokeColor = color;
+            painter.lineWidth = width;
+            painter.lineCap = LineCap.Round;
+            painter.BeginPath();
+            painter.Arc(center, radius, startAngle, endAngle);
+            painter.Stroke();
         }
 
         private static void DrawBorderEdge(Painter2D painter, string side, string style, float width, Color color, float startX, float startY, float endX, float endY)

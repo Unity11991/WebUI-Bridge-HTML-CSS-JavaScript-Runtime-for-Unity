@@ -376,11 +376,7 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "border-radius":
-                    if (TryParseLength(val, out Length br))
-                    {
-                        s.borderTopLeftRadius = br; s.borderTopRightRadius = br;
-                        s.borderBottomLeftRadius = br; s.borderBottomRightRadius = br;
-                    }
+                    ApplyFourSidesBorderRadius(s, val);
                     break;
 
                 case "border-top-left-radius":
@@ -624,6 +620,9 @@ namespace WebUIBridge.Runtime.Layout
             val = 0f;
             if (string.IsNullOrWhiteSpace(input)) return false;
             string clean = input.Trim().ToLowerInvariant().Replace("px", "").Replace("pt", "").Replace("rem", "");
+            if (clean == "thin") { val = 1f; return true; }
+            if (clean == "medium") { val = 3f; return true; }
+            if (clean == "thick") { val = 5f; return true; }
             return float.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out val);
         }
 
@@ -671,7 +670,18 @@ namespace WebUIBridge.Runtime.Layout
         {
             color = Color.clear;
             if (string.IsNullOrWhiteSpace(input)) return false;
-            string clean = input.Trim();
+            string clean = input.Trim().ToLowerInvariant();
+
+            if (clean == "transparent")
+            {
+                color = Color.clear;
+                return true;
+            }
+            if (clean == "currentcolor")
+            {
+                color = new Color(0.15f, 0.15f, 0.15f, 1f);
+                return true;
+            }
 
             // 1. RGBA / RGB Parsing (commas or space-separated)
             if (clean.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase) || clean.StartsWith("rgb(", StringComparison.OrdinalIgnoreCase))
@@ -1157,7 +1167,10 @@ namespace WebUIBridge.Runtime.Layout
             {
                 var bd = WebUIBridge.Runtime.Rendering.WebUICustomBorderRenderer.GetOrCreateBorderData(ve);
                 bd.TopWidth = t; bd.RightWidth = r; bd.BottomWidth = b; bd.LeftWidth = l;
-                s.borderTopWidth = 0f; s.borderRightWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f;
+                if (bd.RequiresCustomRenderer)
+                {
+                    s.borderTopWidth = 0f; s.borderRightWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f;
+                }
             }
         }
 
@@ -1306,10 +1319,13 @@ namespace WebUIBridge.Runtime.Layout
                     bd.LeftColor = (s.borderLeftColor.keyword != StyleKeyword.Undefined && s.borderLeftColor.value != Color.clear) ? s.borderLeftColor.value : curColor;
                 }
 
-                s.borderTopWidth = 0f;
-                s.borderRightWidth = 0f;
-                s.borderBottomWidth = 0f;
-                s.borderLeftWidth = 0f;
+                if (bd.RequiresCustomRenderer)
+                {
+                    s.borderTopWidth = 0f;
+                    s.borderRightWidth = 0f;
+                    s.borderBottomWidth = 0f;
+                    s.borderLeftWidth = 0f;
+                }
             }
         }
 
@@ -1392,6 +1408,32 @@ namespace WebUIBridge.Runtime.Layout
         private static Color LightenColor(Color c, float amount)
         {
             return new Color(Mathf.Clamp01(c.r + amount), Mathf.Clamp01(c.g + amount), Mathf.Clamp01(c.b + amount), c.a);
+        }
+
+        private static void ApplyFourSidesBorderRadius(IStyle s, string val)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1 && TryParseLength(parts[0], out Length r1))
+            {
+                s.borderTopLeftRadius = r1; s.borderTopRightRadius = r1;
+                s.borderBottomRightRadius = r1; s.borderBottomLeftRadius = r1;
+            }
+            else if (parts.Length == 2 && TryParseLength(parts[0], out Length rTlBr) && TryParseLength(parts[1], out Length rTrBl))
+            {
+                s.borderTopLeftRadius = rTlBr; s.borderBottomRightRadius = rTlBr;
+                s.borderTopRightRadius = rTrBl; s.borderBottomLeftRadius = rTrBl;
+            }
+            else if (parts.Length == 3 && TryParseLength(parts[0], out Length rTl) && TryParseLength(parts[1], out Length rTrBl3) && TryParseLength(parts[2], out Length rBr))
+            {
+                s.borderTopLeftRadius = rTl; s.borderBottomRightRadius = rBr;
+                s.borderTopRightRadius = rTrBl3; s.borderBottomLeftRadius = rTrBl3;
+            }
+            else if (parts.Length >= 4 && TryParseLength(parts[0], out Length rTl4) && TryParseLength(parts[1], out Length rTr4) && TryParseLength(parts[2], out Length rBr4) && TryParseLength(parts[3], out Length rBl4))
+            {
+                s.borderTopLeftRadius = rTl4; s.borderTopRightRadius = rTr4;
+                s.borderBottomRightRadius = rBr4; s.borderBottomLeftRadius = rBl4;
+            }
         }
 
         public void Dispose()
