@@ -11,6 +11,18 @@
 ## 🌟 Key Features
 
 * **HTML5 DOM Engine**: Full DOM API support (`document.querySelector`, `querySelectorAll`, `addEventListener`, `createElement`, `appendChild`, `classList`, `style`).
+* **HTML5 Forms & Form Actions**:
+  * Form Elements: `<form>`, `<fieldset>`, `<legend>`, `<label>`, `<input>`, `<select>`, `<option>`, `<optgroup>`, `<textarea>`, `<button>`, `<datalist>`, `<output>`.
+  * Form Attributes: `action`, `method` (GET/POST), `target` (`_blank`/`_self`), `novalidate`, `name`.
+  * Form Actions & Validation: `GET` query parameter encoding (`/action_page?fname=John&lname=Doe`), `target="_blank"` browser launching, `required` field validation pass, `submit` & `reset` event dispatching, and `formaction` / `formmethod` button overrides.
+* **Complete Input Types & Attributes**:
+  * Input Types: `text`, `password` (masked `*`), `email`, `url`, `tel`, `number`, `range`, `color`, `date`, `file`, `checkbox`, `radio` (mutually exclusive group selection by `name`), `hidden`, `submit`, `reset`, `button`, `image`.
+  * Attributes: `value`, `placeholder`, `disabled`, `readonly`, `required`, `checked`, `selected`, `min`, `max`, `step`, `maxlength`, `autofocus`.
+* **HTML Entities & Computer Code Elements**:
+  * W3C HTML Entity Decoder: Built-in decoding for reserved symbols (`&lt;`, `&gt;`, `&amp;`), currency & typography (`&copy;`, `&reg;`, `&trade;`, `&euro;`), math & Greek (`&times;`, `&divide;`, `&infin;`, `&pi;`), arrows & suits (`&rarr;`, `&spades;`), and numeric decimal/hex references (`&#169;`, `&#x2660;`).
+  * Computer Code Tags: Dedicated styling for `<code>`, `<kbd>` (3D keycaps), `<samp>`, `<pre>` (preformatted multi-line block), and `<var>`.
+* **Responsive Layouts & Media Queries**:
+  * `@media (min-width: ...)` and `@media (max-width: ...)` query parsing and real-time layout re-evaluation on viewport resize.
 * **Full W3C CSS Spec Support**:
   * **Flexbox & CSS Grid**: `flex-direction`, `justify-content`, `align-items`, `flex-wrap`, `display: grid`, `grid-template-columns`, `gap`.
   * **CSS Variables**: Custom properties `--primary-color` and dynamic `var(--primary-color, fallback)` resolution.
@@ -65,7 +77,10 @@ Create a folder inside your project (e.g., `Assets/WebUIBridge/Samples/Showcase/
 <body>
     <div class="container">
         <h1 class="title">Hello, WebUI Bridge!</h1>
-        <button id="counterBtn" class="btn">Clicks: 0</button>
+        <form action="/action_page" target="_blank">
+            <input type="text" name="username" placeholder="Enter name..." required />
+            <button type="submit" class="btn">Submit</button>
+        </form>
     </div>
     <script src="app.js"></script>
 </body>
@@ -125,13 +140,11 @@ body {
 
 #### `app.js`
 ```javascript
-var counterBtn = document.getElementById("counterBtn");
-var count = 0;
+var form = document.querySelector("form");
 
-if (counterBtn) {
-    counterBtn.addEventListener("click", function() {
-        count++;
-        counterBtn.textContent = "Clicks: " + count;
+if (form) {
+    form.addEventListener("submit", function(e) {
+        console.log("Form submitted via WebUI Bridge!");
     });
 }
 ```
@@ -141,19 +154,19 @@ Press **Play** in Unity. Your HTML/CSS UI will render as native UI Toolkit `Visu
 
 ---
 
-## 🎨 Supported CSS Feature Matrix
+## 🎨 Supported Feature Matrix
 
 | Category | Supported Features & Properties |
 | :--- | :--- |
-| **Flexbox** | `display: flex`, `flex-direction`, `flex-wrap`, `justify-content`, `align-items`, `align-self`, `flex-grow`, `flex-shrink`, `flex-basis` |
-| **Grid** | `display: grid`, `grid-template-columns`, `gap`, `row-gap`, `column-gap` |
-| **Positioning** | `position: absolute / relative`, `top`, `bottom`, `left`, `right`, `z-index` |
-| **Box Model** | `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height`, `margin`, `padding`, `box-sizing` |
-| **Borders** | `border-width`, `border-color`, `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-left-radius`, `border-bottom-right-radius` |
-| **Colors & Backgrounds**| `#hex`, `rgb()`, `rgba()`, `linear-gradient(...)` bilinear texture, `background-color`, `background-image` |
-| **Animations** | Native `@keyframes`, `animation-name`, `animation-duration`, `animation-iteration-count`, `transition-duration` |
+| **Form Controls** | `<form>`, `<fieldset>`, `<legend>`, `<label>`, `<input>`, `<select>`, `<option>`, `<optgroup>`, `<textarea>`, `<button>`, `<output>`, `<datalist>` |
+| **Input Types** | `text`, `password`, `email`, `url`, `tel`, `number`, `range`, `color`, `date`, `file`, `checkbox`, `radio` (grouping), `hidden`, `submit`, `reset`, `button`, `image` |
+| **Form Actions & Attributes** | `action`, `method` (GET/POST), `target` (`_blank`/`_self`), `required` validation, `novalidate`, `placeholder`, `disabled`, `readonly`, `maxlength`, `min`, `max`, `step` |
+| **HTML Entities** | W3C Reserved (`&lt;`, `&gt;`, `&amp;`), Symbols (`&copy;`, `&reg;`, `&trade;`, `&euro;`), Math (`&divide;`, `&times;`, `&infin;`), Suits & Arrows (`&spades;`, `&rarr;`), Numeric Decimal/Hex (`&#169;`, `&#x2660;`) |
+| **Code Elements** | `<code>`, `<kbd>` (3D keycap), `<samp>`, `<pre>` (multi-line preformatted), `<var>` |
+| **Flexbox & Grid** | `display: flex/grid`, `flex-direction`, `flex-wrap`, `justify-content`, `align-items`, `grid-template-columns`, `gap` |
+| **Responsive & Media** | `@media (min-width: ...)` and `@media (max-width: ...)` dynamic re-evaluation on window resize |
+| **Animations & Gradients** | Native `@keyframes`, `transition-duration`, `linear-gradient(...)` multi-color bilinear generator |
 | **Variables & Math** | `var(--custom-prop, fallback)`, `calc(100% - 20px)`, `min()`, `max()`, `clamp()` |
-| **Selectors** | Class (`.class`), ID (`#id`), Tag (`div`), Wildcard (`*`), Combinators (`>`, `+`, `~`), Attributes (`[attr="val"]`), Pseudo-classes (`:hover`, `:active`, `:focus`, `:first-child`, `:last-child`, `:nth-child`) |
 
 ---
 
@@ -178,9 +191,11 @@ graph TD
 
 ### Core C# Runtime Classes
 * **`WebUIRenderer`**: Translates HTML DOM nodes into Unity UI Toolkit `VisualElement` nodes.
-* **`WebUIStyleEngine`**: Cascades CSS styles, evaluates specificity, and resolves `var()` variables.
+* **`HTMLEntityDecoder`**: Decodes W3C named and numeric HTML entities.
+* **`WebUIStyleEngine`**: Cascades CSS styles, evaluates specificity, media queries, and resolves `var()` variables.
 * **`WebUIAnimationEngine`**: Runs 60 FPS `@keyframes` animations directly on UI Toolkit `VisualElement.style`.
 * **`JintJavaScriptRuntime`**: Sandboxed JavaScript environment executing DOM interactions and event listeners.
+* **`WebUIEventSystem`**: Manages event dispatching, button clicks, link navigation, form validation, and Form Action execution.
 
 ---
 
