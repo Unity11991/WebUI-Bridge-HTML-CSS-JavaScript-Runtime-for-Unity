@@ -552,6 +552,50 @@ namespace WebUIBridge.Runtime.Layout
             return null;
         }
 
+        public static async System.Threading.Tasks.Task DownloadAndRegisterFontTtf(string fontFamily, string ttfUrl)
+        {
+            if (string.IsNullOrWhiteSpace(fontFamily) || string.IsNullOrWhiteSpace(ttfUrl)) return;
+            string clean = fontFamily.Trim('\'', '"', ' ');
+
+            if (_fontCache.ContainsKey(clean)) return;
+
+            try
+            {
+                string cacheDir = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "WebUIFonts");
+                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+                string fontFilePath = System.IO.Path.Combine(cacheDir, clean.Replace(" ", "_") + ".ttf");
+
+                if (!System.IO.File.Exists(fontFilePath))
+                {
+                    using (var www = UnityEngine.Networking.UnityWebRequest.Get(ttfUrl))
+                    {
+                        var op = www.SendWebRequest();
+                        while (!op.isDone) await System.Threading.Tasks.Task.Yield();
+
+                        if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && www.downloadHandler.data != null)
+                        {
+                            System.IO.File.WriteAllBytes(fontFilePath, www.downloadHandler.data);
+                        }
+                    }
+                }
+
+                if (System.IO.File.Exists(fontFilePath))
+                {
+                    var font = new Font(fontFilePath);
+                    if (font != null)
+                    {
+                        _fontCache[clean] = font;
+                        _fontCache[clean.Replace(" ", "")] = font;
+                        _fontCache[clean.Replace(" ", "+")] = font;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[WebUI Font Register Error] {ex.Message} for font: {fontFamily}");
+            }
+        }
+
         public static async void DownloadGoogleFontAsync(string fontName, Action<Font?> callback)
         {
             if (string.IsNullOrWhiteSpace(fontName) || callback == null) return;
