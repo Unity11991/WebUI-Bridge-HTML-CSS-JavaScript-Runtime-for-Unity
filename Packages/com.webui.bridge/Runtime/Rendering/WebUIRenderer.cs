@@ -53,11 +53,21 @@ namespace WebUIBridge.Runtime.Rendering
                 return null;
             }
 
+            if (node.ParentNode is Element parentElem && IsHiddenElement(parentElem.TagName))
+            {
+                return null;
+            }
+
             VisualElement ve;
 
             if (node is Element elem)
             {
                 ve = CreateVisualElementForElement(elem, styleEngine, assetLoader);
+                if (IsHiddenElement(elem.TagName))
+                {
+                    ve.style.display = DisplayStyle.None;
+                    return ve;
+                }
             }
             else if (node is TextNode textNode)
             {
@@ -377,6 +387,25 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = uToggle;
                     break;
 
+                case "head":
+                case "title":
+                case "meta":
+                case "script":
+                    var hVe = new VisualElement();
+                    hVe.style.display = DisplayStyle.None;
+                    ve = hVe;
+                    break;
+
+                case "style":
+                    if (styleEngine != null && !string.IsNullOrWhiteSpace(elem.TextContent))
+                    {
+                        styleEngine.AddStyleSheet(elem.TextContent);
+                    }
+                    var sVe = new VisualElement();
+                    sVe.style.display = DisplayStyle.None;
+                    ve = sVe;
+                    break;
+
                 case "link":
                     string rel = elem.GetAttribute("rel");
                     string href = elem.GetAttribute("href");
@@ -390,7 +419,9 @@ namespace WebUIBridge.Runtime.Rendering
                             });
                         }
                     }
-                    ve = new VisualElement();
+                    var linkVe = new VisualElement();
+                    linkVe.style.display = DisplayStyle.None;
+                    ve = linkVe;
                     break;
 
                 case "unity-scrollview":
@@ -614,12 +645,21 @@ namespace WebUIBridge.Runtime.Rendering
             return ve;
         }
 
+        private static bool IsHiddenElement(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            string t = tag.ToLowerInvariant();
+            return t == "head" || t == "title" || t == "meta" || t == "link" || t == "script" || t == "style" || t == "map";
+        }
+
         private static bool IsTextLeafContainer(string tag)
         {
             if (string.IsNullOrEmpty(tag)) return false;
             string t = tag.ToLowerInvariant();
             return t == "blockquote" || t == "address" || t == "cite" || t == "q" || t == "p" ||
-                   t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a";
+                   t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a" ||
+                   t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
+                   t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label";
         }
 
         private static bool IsTextFormattingTag(string tag)
