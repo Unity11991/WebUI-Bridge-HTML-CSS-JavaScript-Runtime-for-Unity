@@ -146,10 +146,9 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "a":
-                    var aLabel = new Label(GetFormattedTextContent(elem));
+                    var aLabel = new Label($"<u>{GetFormattedTextContent(elem)}</u>");
                     aLabel.style.fontSize = 14;
                     aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
-                    aLabel.style.textDecoration = TextDecoration.Underline;
                     string aHref = elem.GetAttribute("href") ?? "";
                     if (!string.IsNullOrEmpty(aHref))
                     {
@@ -1045,7 +1044,7 @@ namespace WebUIBridge.Runtime.Rendering
             }
         }
 
-        private static void HandleLinkClick(string href, string? target)
+        private void HandleLinkClick(string href, string? target)
         {
             if (string.IsNullOrWhiteSpace(href)) return;
 
