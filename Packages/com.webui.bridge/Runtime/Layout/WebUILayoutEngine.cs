@@ -207,7 +207,23 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "font-family":
-                    Font? fontAsset = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetFont(val);
+                    Font? fontAsset = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetFontOrDownload(val, loadedFont =>
+                    {
+                        if (loadedFont != null && ve != null)
+                        {
+                            ve.style.unityFont = loadedFont;
+                            ve.MarkDirtyRepaint();
+                            foreach (var c in ve.Children())
+                            {
+                                if (c != null)
+                                {
+                                    c.style.unityFont = loadedFont;
+                                    c.MarkDirtyRepaint();
+                                }
+                            }
+                        }
+                    });
+
                     if (fontAsset != null && ve != null)
                     {
                         ve.style.unityFont = fontAsset;

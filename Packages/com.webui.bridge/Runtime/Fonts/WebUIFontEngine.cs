@@ -60,7 +60,7 @@ namespace WebUIBridge.Runtime.Fonts
                     {
                         try
                         {
-                            Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
+                            Font osFont = Font.CreateDynamicFontFromOSFont(f, 14);
                             if (osFont != null)
                             {
                                 _fontCache[cleanName] = osFont;
@@ -77,39 +77,21 @@ namespace WebUIBridge.Runtime.Fonts
 
         public static Font? GetFontOrDownload(string fontFamilyName, Action<Font?>? onFontLoaded = null)
         {
-            if (string.IsNullOrWhiteSpace(fontFamilyName)) return GetDefaultBuiltinFont();
+            if (string.IsNullOrWhiteSpace(fontFamilyName)) return null;
+
+            Font? localFont = GetFont(fontFamilyName);
+            if (localFont != null) return localFont;
 
             string cleanName = ExtractPrimaryFontName(fontFamilyName);
-
-            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null)
+            if (_fontAliasMap.TryGetValue(cleanName, out var aliasName) && !string.IsNullOrEmpty(aliasName))
             {
-                return cachedFont;
-            }
-
-            if (_fontAliasMap.TryGetValue(cleanName, out var aliasName))
-            {
-                if (_fontCache.TryGetValue(aliasName, out var aliasFont) && aliasFont != null)
-                {
-                    return aliasFont;
-                }
+                Font? aliasFont = GetFont(aliasName);
+                if (aliasFont != null) return aliasFont;
                 cleanName = aliasName;
             }
 
-            try
-            {
-                Font osFont = Font.CreateDynamicFontFromOSFont(cleanName, 14);
-                if (osFont != null && osFont.fontNames != null && osFont.fontNames.Length > 0)
-                {
-                    _fontCache[cleanName] = osFont;
-                    return osFont;
-                }
-            }
-            catch { }
-
-            // Trigger Google Font Auto-Download in background
             DownloadGoogleFontByName(cleanName, onFontLoaded);
-
-            return GetDefaultBuiltinFont();
+            return null;
         }
 
         public static async void DownloadGoogleFontByName(string fontName, Action<Font?>? callback)
