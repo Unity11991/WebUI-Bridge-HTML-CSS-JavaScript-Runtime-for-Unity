@@ -215,6 +215,27 @@ namespace WebUIBridge.Runtime.Layout
                     }
                     break;
 
+                case "font-family":
+                    string fontName = val.Trim('\'', '"', ' ');
+                    if (fontName.Contains(",")) fontName = fontName.Split(',')[0].Trim('\'', '"', ' ');
+
+                    Font? font = GetFontFromFamilyName(fontName);
+                    if (font != null)
+                    {
+                        s.unityFont = font;
+                        if (ve != null)
+                        {
+                            ve.style.unityFont = font;
+                            ve.style.unityFontDefinition = FontDefinition.FromFont(font);
+                            foreach (var c in ve.Children())
+                            {
+                                c.style.unityFont = font;
+                                c.style.unityFontDefinition = FontDefinition.FromFont(font);
+                            }
+                        }
+                    }
+                    break;
+
                 case "text-shadow":
                     {
                         var ts = new TextShadow();
@@ -479,6 +500,39 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             return ColorUtility.TryParseHtmlString(clean.StartsWith("#") ? clean : "#" + clean, out color);
+        }
+
+        private static readonly Dictionary<string, Font> _fontCache = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
+
+        public static Font? GetFontFromFamilyName(string fontName)
+        {
+            if (string.IsNullOrWhiteSpace(fontName)) return null;
+
+            string cleanName = fontName.Trim('\'', '"', ' ');
+
+            if (_fontCache.TryGetValue(cleanName, out var cachedFont) && cachedFont != null)
+            {
+                return cachedFont;
+            }
+
+            try
+            {
+                string osFontName = cleanName;
+                if (cleanName.Equals("courier", StringComparison.OrdinalIgnoreCase)) osFontName = "Courier New";
+                else if (cleanName.Equals("monospace", StringComparison.OrdinalIgnoreCase)) osFontName = "Consolas";
+                else if (cleanName.Equals("serif", StringComparison.OrdinalIgnoreCase)) osFontName = "Times New Roman";
+                else if (cleanName.Equals("sans-serif", StringComparison.OrdinalIgnoreCase)) osFontName = "Arial";
+
+                Font font = Font.CreateDynamicFontFromOSFont(osFontName, 14);
+                if (font != null)
+                {
+                    _fontCache[cleanName] = font;
+                    return font;
+                }
+            }
+            catch { }
+
+            return null;
         }
 
         public static Texture2D? GenerateLinearGradientTexture(string gradientStr, int width = 256, int height = 256)
