@@ -544,6 +544,21 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = areaBox;
                     break;
 
+                case "table":
+                    ve = RenderTableElement(elem, styleEngine, assetLoader);
+                    break;
+
+                case "thead":
+                case "tbody":
+                case "tfoot":
+                case "tr":
+                case "th":
+                case "td":
+                case "colgroup":
+                case "col":
+                    ve = new VisualElement();
+                    break;
+
                 case "svg":
                 case "path":
                 case "icon":
@@ -659,7 +674,8 @@ namespace WebUIBridge.Runtime.Rendering
             return t == "blockquote" || t == "address" || t == "cite" || t == "q" || t == "p" ||
                    t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a" ||
                    t == "b" || t == "strong" || t == "i" || t == "em" || t == "small" || t == "mark" ||
-                   t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label";
+                   t == "del" || t == "s" || t == "ins" || t == "u" || t == "sub" || t == "sup" || t == "label" ||
+                   t == "table" || t == "thead" || t == "tbody" || t == "tfoot" || t == "tr" || t == "th" || t == "td" || t == "colgroup" || t == "col";
         }
 
         private static bool IsTextFormattingTag(string tag)
@@ -1081,6 +1097,129 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 UnityEngine.Debug.LogWarning($"[WebUI Image Download Error] {ex.Message} for URL: {url}");
                 callback(null);
+            }
+        }
+
+        private VisualElement RenderTableElement(Element tableElem, IWebUIStyleEngine? styleEngine, IWebUIAssetLoader? assetLoader)
+        {
+            var tableBox = new VisualElement();
+            tableBox.style.flexDirection = FlexDirection.Column;
+            tableBox.style.backgroundColor = new Color(0.12f, 0.16f, 0.23f);
+            tableBox.style.borderTopWidth = 1;
+            tableBox.style.borderBottomWidth = 1;
+            tableBox.style.borderLeftWidth = 1;
+            tableBox.style.borderRightWidth = 1;
+            tableBox.style.borderTopColor = new Color(0.28f, 0.33f, 0.41f);
+            tableBox.style.borderBottomColor = new Color(0.28f, 0.33f, 0.41f);
+            tableBox.style.borderLeftColor = new Color(0.28f, 0.33f, 0.41f);
+            tableBox.style.borderRightColor = new Color(0.28f, 0.33f, 0.41f);
+            tableBox.style.borderTopLeftRadius = 8;
+            tableBox.style.borderTopRightRadius = 8;
+            tableBox.style.borderBottomLeftRadius = 8;
+            tableBox.style.borderBottomRightRadius = 8;
+            tableBox.style.marginTop = 10;
+            tableBox.style.marginBottom = 10;
+
+            var colWidths = new List<float>();
+
+            foreach (var child in tableElem.ChildNodes)
+            {
+                if (child is Element colGroupElem && colGroupElem.TagName.Equals("colgroup", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var colChild in colGroupElem.ChildNodes)
+                    {
+                        if (colChild is Element colElem && colElem.TagName.Equals("col", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (colElem.HasAttribute("width") && float.TryParse(colElem.GetAttribute("width").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cWidth))
+                            {
+                                colWidths.Add(cWidth);
+                            }
+                        }
+                    }
+                }
+            }
+
+            var rowElements = new List<Element>();
+            CollectTableRows(tableElem, rowElements);
+
+            int rowIndex = 0;
+            foreach (var rowElem in rowElements)
+            {
+                var rowBox = new VisualElement();
+                rowBox.style.flexDirection = FlexDirection.Row;
+                rowBox.style.backgroundColor = rowIndex % 2 == 0 ? new Color(0.12f, 0.16f, 0.23f) : new Color(0.06f, 0.09f, 0.16f);
+
+                int colIndex = 0;
+                foreach (var cellNode in rowElem.ChildNodes)
+                {
+                    if (cellNode is Element cellElem && (cellElem.TagName.Equals("td", StringComparison.OrdinalIgnoreCase) || cellElem.TagName.Equals("th", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        bool isHeader = cellElem.TagName.Equals("th", StringComparison.OrdinalIgnoreCase);
+
+                        int colspan = 1;
+                        if (cellElem.HasAttribute("colspan") && int.TryParse(cellElem.GetAttribute("colspan"), out int cSpan))
+                        {
+                            colspan = Mathf.Max(1, cSpan);
+                        }
+
+                        var cellVe = new VisualElement();
+                        cellVe.style.paddingLeft = 10;
+                        cellVe.style.paddingRight = 10;
+                        cellVe.style.paddingTop = 8;
+                        cellVe.style.paddingBottom = 8;
+                        cellVe.style.flexGrow = colspan;
+
+                        if (colIndex < colWidths.Count)
+                        {
+                            cellVe.style.width = colWidths[colIndex] * colspan;
+                        }
+
+                        if (isHeader)
+                        {
+                            cellVe.style.backgroundColor = new Color(0.2f, 0.25f, 0.33f);
+                            cellVe.style.borderBottomWidth = 2;
+                            cellVe.style.borderBottomColor = new Color(0.28f, 0.33f, 0.41f);
+                            var headerLabel = new Label(GetFormattedTextContent(cellElem));
+                            headerLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                            headerLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
+                            cellVe.Add(headerLabel);
+                        }
+                        else
+                        {
+                            cellVe.style.borderBottomWidth = 1;
+                            cellVe.style.borderBottomColor = new Color(0.2f, 0.25f, 0.33f);
+                            var cellLabel = new Label(GetFormattedTextContent(cellElem));
+                            cellVe.Add(cellLabel);
+                        }
+
+                        rowBox.Add(cellVe);
+                        colIndex += colspan;
+                    }
+                }
+
+                tableBox.Add(rowBox);
+                rowIndex++;
+            }
+
+            return tableBox;
+        }
+
+        private static void CollectTableRows(Element parent, List<Element> rows)
+        {
+            foreach (var child in parent.ChildNodes)
+            {
+                if (child is Element elem)
+                {
+                    string tag = elem.TagName.ToLowerInvariant();
+                    if (tag == "tr")
+                    {
+                        rows.Add(elem);
+                    }
+                    else if (tag == "thead" || tag == "tbody" || tag == "tfoot")
+                    {
+                        CollectTableRows(elem, rows);
+                    }
+                }
             }
         }
 

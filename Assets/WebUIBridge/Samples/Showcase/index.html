@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>WebUI Bridge Showcase - CSS &amp; HTML Links &amp; Images</title>
+    <title>WebUI Bridge Showcase - HTML Tables &amp; Features</title>
     <!-- External CSS link -->
     <link rel="stylesheet" href="style.css">
 
@@ -26,6 +26,59 @@
 
     <h1>WebUI Bridge Comprehensive Feature Showcase</h1>
 
+    <!-- HTML Tables Showcase -->
+    <div class="custom-card">
+        <h2>HTML Tables Showcase</h2>
+        <p>Complete support for <code>&lt;table&gt;</code>, <code>&lt;thead&gt;</code>, <code>&lt;tbody&gt;</code>, <code>&lt;tfoot&gt;</code>, <code>&lt;tr&gt;</code>, <code>&lt;th&gt;</code>, <code>&lt;td&gt;</code>, <code>colspan</code>, and <code>&lt;colgroup&gt;</code>.</p>
+
+        <table>
+            <colgroup>
+                <col width="160px">
+                <col width="220px">
+                <col width="140px">
+                <col width="140px">
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Item ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th>Price ($)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>#PRD-101</td>
+                    <td>Unity WebUI Bridge Engine</td>
+                    <td>Plugin</td>
+                    <td>$49.99</td>
+                </tr>
+                <tr>
+                    <td>#PRD-102</td>
+                    <td>HTML-CSS Authoring Suite</td>
+                    <td>Runtime</td>
+                    <td>$79.00</td>
+                </tr>
+                <tr>
+                    <td>#PRD-103</td>
+                    <td>UI Toolkit Styling SDK</td>
+                    <td>Asset</td>
+                    <td>$29.50</td>
+                </tr>
+                <tr>
+                    <td colspan="3"><b>Subtotal Summary (Colspan=3)</b></td>
+                    <td><b>$158.49</b></td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3"><b>Grand Total</b></td>
+                    <td><b>$158.49</b></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
     <!-- Navigation & Bookmarks -->
     <div class="custom-card">
         <h2>Page Navigation &amp; Bookmarks</h2>
@@ -40,25 +93,6 @@
         <a href="https://github.com/Unity11991/WebUI-Bridge-HTML-CSS-JavaScript-Runtime-for-Unity">
             <img src="https://raw.githubusercontent.com/Unity11991/WebUI-Bridge-HTML-CSS-JavaScript-Runtime-for-Unity/main/icon.png" alt="WebUI Bridge Logo" width="120" height="120" style="border: 2px solid #38bdf8; border-radius: 8px;">
         </a>
-    </div>
-
-    <!-- Picture Element -->
-    <div class="custom-card">
-        <h3>HTML &lt;picture&gt; Element</h3>
-        <picture>
-            <source media="(max-width: 600px)" srcset="https://via.placeholder.com/300x100/38bdf8/ffffff?text=Mobile+Source">
-            <img src="https://via.placeholder.com/600x150/818cf8/ffffff?text=Default+Picture+Image" alt="Responsive Picture" width="300" height="80">
-        </picture>
-    </div>
-
-    <!-- Image Map & Area -->
-    <div class="custom-card">
-        <h3>HTML Image Map (&lt;map&gt; and &lt;area&gt;)</h3>
-        <img src="https://via.placeholder.com/400x120/0284c7/ffffff?text=Clickable+Image+Map" alt="Image Map Demo" usemap="#workmap" width="400" height="120">
-        <map name="workmap">
-            <area shape="rect" coords="0,0,200,120" href="#colors-section" alt="Left Half -> Colors">
-            <area shape="rect" coords="200,0,400,120" href="#images-section" alt="Right Half -> Images">
-        </map>
     </div>
 
     <hr style="margin-top: 16px; margin-bottom: 16px;">
