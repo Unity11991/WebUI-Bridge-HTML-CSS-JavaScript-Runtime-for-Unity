@@ -1516,7 +1516,21 @@ namespace WebUIBridge.Runtime.Rendering
                         {
                             if (_currentScrollView != null && kvp.Value != null)
                             {
-                                _currentScrollView.ScrollTo(kvp.Value);
+                                try
+                                {
+                                    _currentScrollView.ScrollTo(kvp.Value);
+                                }
+                                catch { }
+
+                                float targetY = kvp.Value.layout.y;
+                                if (float.IsNaN(targetY) || targetY <= 0)
+                                {
+                                    targetY = kvp.Value.worldBound.y - _currentScrollView.worldBound.y + _currentScrollView.scrollOffset.y;
+                                }
+                                if (!float.IsNaN(targetY) && targetY >= 0)
+                                {
+                                    _currentScrollView.scrollOffset = new Vector2(_currentScrollView.scrollOffset.x, targetY);
+                                }
                             }
                             kvp.Value.Focus();
                             break;

@@ -182,8 +182,13 @@ namespace WebUIBridge.Runtime.Events
                                 string href = curElem.GetAttribute("href");
                                 if (!string.IsNullOrEmpty(href))
                                 {
-                                    UnityEngine.Debug.Log($"[WebUI Link Clicked] Opening URL: {href}");
-                                    UnityEngine.Application.OpenURL(href);
+                                    if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                        href.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                                        href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        UnityEngine.Debug.Log($"[WebUI Link Clicked] Opening external URL: {href}");
+                                        UnityEngine.Application.OpenURL(href);
+                                    }
                                     break;
                                 }
                             }
