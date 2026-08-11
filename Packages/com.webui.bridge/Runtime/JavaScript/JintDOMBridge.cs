@@ -477,6 +477,38 @@ namespace WebUIBridge.Runtime.JavaScript
                 if (!document.documentElement) { document.documentElement = document.body || { style: { fontSize: '16px' } }; }
             ");
 
+            if (!_engine.HasGlobalProperty("alert"))
+            {
+                _engine.SetValue("alert", new Action<object>(msg => {
+                    string str = msg?.ToString() ?? "";
+                    UnityEngine.Debug.Log($"[WebUI Alert] {str}");
+#if UNITY_EDITOR
+                    UnityEditor.EditorUtility.DisplayDialog("WebUI Alert", str, "OK");
+#endif
+                }));
+            }
+            if (!_engine.HasGlobalProperty("confirm"))
+            {
+                _engine.SetValue("confirm", new Func<object, bool>(msg => {
+                    string str = msg?.ToString() ?? "";
+                    UnityEngine.Debug.Log($"[WebUI Confirm] {str}");
+#if UNITY_EDITOR
+                    return UnityEditor.EditorUtility.DisplayDialog("WebUI Confirm", str, "OK", "Cancel");
+#else
+                    return true;
+#endif
+                }));
+            }
+            if (!_engine.HasGlobalProperty("prompt"))
+            {
+                _engine.SetValue("prompt", new Func<object, object, string>((msg, def) => {
+                    string str = msg?.ToString() ?? "";
+                    string d = def?.ToString() ?? "";
+                    UnityEngine.Debug.Log($"[WebUI Prompt] {str}");
+                    return d;
+                }));
+            }
+
             var allElements = _document.QuerySelectorAll("*");
             foreach (var el in allElements)
             {

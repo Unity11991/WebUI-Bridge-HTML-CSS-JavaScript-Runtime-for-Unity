@@ -62,6 +62,11 @@ namespace WebUIBridge.Runtime.JavaScript
             };
             _engine.SetValue("console", consoleObj);
 
+            // Bind dialog APIs
+            _engine.SetValue("alert", new Action<object>(Alert));
+            _engine.SetValue("confirm", new Func<object, bool>(Confirm));
+            _engine.SetValue("prompt", new Func<object, object, string>(Prompt));
+
             // Bind window
             _engine.SetValue("window", _engine.Evaluate("this"));
 
@@ -76,6 +81,34 @@ namespace WebUIBridge.Runtime.JavaScript
             {
                 _engine.SetValue("document", BoundDocument);
             }
+        }
+
+        private void Alert(object message)
+        {
+            string msg = message?.ToString() ?? string.Empty;
+            Debug.Log($"[WebUI Alert] {msg}");
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.DisplayDialog("WebUI Alert", msg, "OK");
+#endif
+        }
+
+        private bool Confirm(object message)
+        {
+            string msg = message?.ToString() ?? string.Empty;
+            Debug.Log($"[WebUI Confirm] {msg}");
+#if UNITY_EDITOR
+            return UnityEditor.EditorUtility.DisplayDialog("WebUI Confirm", msg, "OK", "Cancel");
+#else
+            return true;
+#endif
+        }
+
+        private string Prompt(object message, object defaultValue = null)
+        {
+            string msg = message?.ToString() ?? string.Empty;
+            string def = defaultValue?.ToString() ?? string.Empty;
+            Debug.Log($"[WebUI Prompt] {msg}");
+            return def;
         }
 
         public void ExecuteScript(string scriptSource, string? sourceName = null)
