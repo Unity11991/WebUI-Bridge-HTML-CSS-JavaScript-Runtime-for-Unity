@@ -143,8 +143,9 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h4":
                 case "h5":
                 case "h6":
-                    var heading = new Label(GetFormattedTextContent(elem));
+                    var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    heading.style.color = Color.black;
                     heading.style.marginBottom = 6;
                     if (tag == "h1") heading.style.fontSize = 24;
                     else if (tag == "h2") heading.style.fontSize = 20;
@@ -156,7 +157,7 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "a":
-                    var aLabel = new Label($"<u>{GetFormattedTextContent(elem)}</u>");
+                    var aLabel = new Label($"<u>{GetFormattedTextContent(elem, styleEngine)}</u>");
                     aLabel.style.fontSize = 14;
                     aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
                     string aHref = elem.GetAttribute("href") ?? "";
@@ -172,8 +173,9 @@ namespace WebUIBridge.Runtime.Rendering
 
                 case "p":
                 case "label":
-                    var label = new Label(GetFormattedTextContent(elem));
+                    var label = new Label(GetFormattedTextContent(elem, styleEngine));
                     label.style.fontSize = 14;
+                    label.style.color = Color.black;
                     ve = label;
                     break;
 
@@ -830,37 +832,57 @@ namespace WebUIBridge.Runtime.Rendering
             bool isBold = false;
             bool isItalic = false;
 
-            CSSStyleDeclaration? inlineDecl = null;
+            CSSStyleDeclaration? decl = null;
 
-            if (elem.HasAttribute("style"))
+            if (styleEngine != null)
             {
-                string styleAttr = elem.GetAttribute("style");
-                inlineDecl = WebUIBridge.Runtime.Style.CSSParser.ParseInlineStyle(styleAttr);
+                decl = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
             }
 
-            if (inlineDecl == null && styleEngine != null)
+            if (decl == null || decl.Properties.Count == 0)
             {
-                inlineDecl = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                if (elem.HasAttribute("style"))
+                {
+                    string styleAttr = elem.GetAttribute("style");
+                    decl = WebUIBridge.Runtime.Style.CSSParser.ParseInlineStyle(styleAttr);
+                }
             }
 
-            if (inlineDecl != null)
+            if (decl != null)
             {
-                string colorStr = inlineDecl.GetPropertyValue("color");
+                string colorStr = decl.GetPropertyValue("color");
                 if (!string.IsNullOrEmpty(colorStr) && WebUILayoutEngine.ParseColor(colorStr, out Color parsedColor))
                 {
                     textColor = parsedColor;
                 }
 
-                string fw = inlineDecl.GetPropertyValue("font-weight");
+                string fw = decl.GetPropertyValue("font-weight");
                 if (fw == "bold" || fw == "700" || fw == "800" || fw == "900")
                 {
                     isBold = true;
                 }
 
-                string fs = inlineDecl.GetPropertyValue("font-style");
+                string fs = decl.GetPropertyValue("font-style");
                 if (fs == "italic")
                 {
                     isItalic = true;
+                }
+
+                string fontSz = decl.GetPropertyValue("font-size");
+                if (!string.IsNullOrEmpty(fontSz))
+                {
+                    if (fontSz.EndsWith("%"))
+                    {
+                        if (float.TryParse(fontSz.Replace("%", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pct))
+                        {
+                            int sizePx = Mathf.RoundToInt(14f * (pct / 100f));
+                            formatted = $"<size={sizePx}>{formatted}</size>";
+                        }
+                    }
+                    else if (float.TryParse(fontSz.Replace("px", "").Replace("pt", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float px))
+                    {
+                        formatted = $"<size={Mathf.RoundToInt(px)}>{formatted}</size>";
+                    }
                 }
             }
 
