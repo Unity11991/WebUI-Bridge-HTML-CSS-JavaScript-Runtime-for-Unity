@@ -665,6 +665,8 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = liBox;
                     break;
 
+                case "html":
+                case "body":
                 case "article":
                 case "aside":
                 case "header":
@@ -679,6 +681,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "form":
                     ve = new VisualElement();
                     ve.style.flexDirection = FlexDirection.Column;
+                    ve.style.width = Length.Percent(100);
                     break;
 
                 case "span":
@@ -689,6 +692,10 @@ namespace WebUIBridge.Runtime.Rendering
                 default:
                     ve = new VisualElement();
                     ve.style.flexDirection = IsBlockElement(elem.TagName) ? FlexDirection.Column : FlexDirection.Row;
+                    if (IsBlockElement(elem.TagName))
+                    {
+                        ve.style.width = Length.Percent(100);
+                    }
                     break;
             }
 
@@ -723,7 +730,7 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (string.IsNullOrEmpty(tag)) return false;
             string t = tag.ToLowerInvariant();
-            return t == "address" || t == "article" || t == "aside" || t == "blockquote" || t == "canvas" ||
+            return t == "html" || t == "body" || t == "address" || t == "article" || t == "aside" || t == "blockquote" || t == "canvas" ||
                    t == "dd" || t == "div" || t == "dl" || t == "dt" || t == "fieldset" || t == "figcaption" ||
                    t == "figure" || t == "footer" || t == "form" || t == "h1" || t == "h2" || t == "h3" ||
                    t == "h4" || t == "h5" || t == "h6" || t == "header" || t == "hr" || t == "li" ||
