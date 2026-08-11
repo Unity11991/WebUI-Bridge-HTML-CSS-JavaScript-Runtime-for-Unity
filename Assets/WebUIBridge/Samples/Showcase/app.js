@@ -1,58 +1,49 @@
-console.log("[Tab Bar Showcase] Engine Initialized...");
+console.log("[PRIMO Main Menu] Engine Initialized...");
 
-var bgColorsBody = ["#ffb457", "#ff96bd", "#9999fb", "#ffe797", "#cffff1"];
-var itemColors = ["#ff8c00", "#f54888", "#4343f5", "#e0b115", "#65ddb7"];
+var statusBanner = document.getElementById("statusBanner");
+var playBtn = document.getElementById("playBtn");
+var settingsBtn = document.getElementById("settingsBtn");
+var quitBtn = document.getElementById("quitBtn");
 
-var stage = document.querySelector(".stage");
-var menu = document.getElementById("tabMenu");
-var menuBorder = document.getElementById("menuBorder");
-var menuItems = document.querySelectorAll(".menu__item");
+var twitterBtn = document.getElementById("twitterBtn");
+var instagramBtn = document.getElementById("instagramBtn");
+var discordBtn = document.getElementById("discordBtn");
 
-function selectTab(index) {
-    if (!menuItems || index < 0 || index >= menuItems.length) return;
-
-    for (var i = 0; i < menuItems.length; i++) {
-        var item = menuItems[i];
-        if (item) {
-            item.classList.remove("active");
-            var circle = item.querySelector(".item-circle");
-            if (circle) {
-                circle.style.backgroundColor = "transparent";
-            }
-        }
-    }
-
-    var targetItem = menuItems[index];
-    if (targetItem) {
-        targetItem.classList.add("active");
-        var activeCircle = targetItem.querySelector(".item-circle");
-        if (activeCircle) {
-            activeCircle.style.backgroundColor = itemColors[index];
-        }
-    }
-
-    if (stage) {
-        stage.style.backgroundColor = bgColorsBody[index];
-    }
-
-    if (menuBorder) {
-        var offsetLeft = 26 + index * 98;
-        menuBorder.style.left = offsetLeft + "px";
-    }
+if (playBtn) {
+    playBtn.addEventListener("click", function() {
+        console.log("[PRIMO Menu] Play Button Clicked!");
+        if (statusBanner) statusBanner.textContent = "Starting Game World...";
+    });
 }
 
-if (menuItems) {
-    for (var i = 0; i < menuItems.length; i++) {
-        (function(idx) {
-            var btn = menuItems[idx];
-            if (btn) {
-                btn.addEventListener("click", function() {
-                    selectTab(idx);
-                });
-            }
-        })(i);
-    }
+if (settingsBtn) {
+    settingsBtn.addEventListener("click", function() {
+        console.log("[PRIMO Menu] Settings Button Clicked!");
+        if (statusBanner) statusBanner.textContent = "Opening Settings Panel...";
+    });
 }
 
-// Select initial tab
-selectTab(0);
+if (quitBtn) {
+    quitBtn.addEventListener("click", function() {
+        console.log("[PRIMO Menu] Quit Button Clicked!");
+        if (statusBanner) statusBanner.textContent = "Exiting Application...";
+    });
+}
+
+if (twitterBtn) {
+    twitterBtn.addEventListener("click", function() {
+        if (statusBanner) statusBanner.textContent = "Connecting to Twitter / X...";
+    });
+}
+
+if (instagramBtn) {
+    instagramBtn.addEventListener("click", function() {
+        if (statusBanner) statusBanner.textContent = "Opening Instagram Profile...";
+    });
+}
+
+if (discordBtn) {
+    discordBtn.addEventListener("click", function() {
+        if (statusBanner) statusBanner.textContent = "Joining Discord Community...";
+    });
+}
