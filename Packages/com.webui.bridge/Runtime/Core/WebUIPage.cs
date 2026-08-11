@@ -80,6 +80,11 @@ namespace WebUIBridge.Runtime.Core
             Debug.Log($"[WebUIPage] Event emitted: '{eventName}'");
         }
 
+        private void Update()
+        {
+            WebUIBridge.Runtime.WebAPIs.MainThreadDispatcher.Update();
+        }
+
         private void OnDisable()
         {
             Dispose();

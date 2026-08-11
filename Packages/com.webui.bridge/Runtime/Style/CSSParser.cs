@@ -23,16 +23,29 @@ namespace WebUIBridge.Runtime.Style
             return ParseFullStylesheet(cssSource).Rules;
         }
 
+        public static string StripCssComments(string css)
+        {
+            if (string.IsNullOrEmpty(css)) return string.Empty;
+
+            // 1. Strip standard /* ... */ comments (handles multiline and unclosed comments at EOF)
+            string clean = Regex.Replace(css, @"/\*[\s\S]*?(\*/|$)", "");
+
+            // 2. Strip HTML comment syntax <!-- and -->
+            clean = Regex.Replace(clean, @"<!--|-->", "");
+
+            return clean;
+        }
+
         public static CSSParseResult ParseFullStylesheet(string cssSource)
         {
             var result = new CSSParseResult();
             if (string.IsNullOrWhiteSpace(cssSource)) return result;
 
-            // Strip comments
-            string cleanCss = Regex.Replace(cssSource, @"/\*[\s\S]*?\*/", "");
+            string cleanCss = StripCssComments(cssSource);
 
             int pos = 0;
             int len = cleanCss.Length;
+            int ruleCounter = 0;
 
             while (pos < len)
             {
@@ -40,7 +53,7 @@ namespace WebUIBridge.Runtime.Style
                 if (openBrace == -1) break;
 
                 string selectorsText = cleanCss.Substring(pos, openBrace - pos).Trim();
-                
+
                 if (selectorsText.StartsWith("@keyframes", StringComparison.OrdinalIgnoreCase))
                 {
                     string animName = selectorsText.Substring(10).Trim();
@@ -70,6 +83,7 @@ namespace WebUIBridge.Runtime.Style
                     foreach (var rule in innerResult.Rules)
                     {
                         rule.MediaQueryCondition = condition;
+                        rule.SourceOrder = ruleCounter++;
                         result.Rules.Add(rule);
                     }
                     foreach (var kvp in innerResult.Keyframes)
@@ -85,18 +99,36 @@ namespace WebUIBridge.Runtime.Style
                 string declarationsText = cleanCss.Substring(openBrace + 1, Math.Max(0, closeBrace - openBrace - 1)).Trim();
                 pos = closeBrace + 1;
 
+                selectorsText = CleanSelectorText(selectorsText);
                 if (string.IsNullOrWhiteSpace(selectorsText)) continue;
 
                 string[] selectors = selectorsText.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
                 foreach (var sel in selectors)
                 {
-                    var rule = new CSSRule(sel.Trim());
+                    string cleanSel = sel.Trim();
+                    if (string.IsNullOrWhiteSpace(cleanSel)) continue;
+
+                    var rule = new CSSRule(cleanSel)
+                    {
+                        SourceOrder = ruleCounter++
+                    };
                     ParseDeclarations(declarationsText, rule.Style);
                     result.Rules.Add(rule);
                 }
             }
 
             return result;
+        }
+
+        private static string CleanSelectorText(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+            int lastCloseBrace = text.LastIndexOf('}');
+            if (lastCloseBrace >= 0 && lastCloseBrace < text.Length - 1)
+            {
+                text = text.Substring(lastCloseBrace + 1);
+            }
+            return text.Trim();
         }
 
         private static int FindMatchingCloseBrace(string text, int openBracePos)
@@ -144,16 +176,11 @@ namespace WebUIBridge.Runtime.Style
                 }
 
                 var stop = new KeyframeStop { Percent = pct };
-                string[] decls = declText.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var decl in decls)
+                var stopStyle = new CSSStyleDeclaration();
+                ParseDeclarations(declText, stopStyle);
+                foreach (var kvp in stopStyle)
                 {
-                    int colonIndex = decl.IndexOf(':');
-                    if (colonIndex > 0)
-                    {
-                        string prop = decl.Substring(0, colonIndex).Trim().ToLowerInvariant();
-                        string val = decl.Substring(colonIndex + 1).Trim();
-                        stop.Declarations[prop] = val;
-                    }
+                    stop.Declarations[kvp.Key] = kvp.Value;
                 }
                 anim.Stops.Add(stop);
             }
@@ -169,15 +196,39 @@ namespace WebUIBridge.Runtime.Style
         private static void ParseDeclarations(string declarationsText, CSSStyleDeclaration style)
         {
             if (string.IsNullOrWhiteSpace(declarationsText)) return;
-            string[] declarations = declarationsText.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+
+            string cleanDecl = StripCssComments(declarationsText);
+            string[] declarations = cleanDecl.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+
             foreach (var decl in declarations)
             {
-                int colonIndex = decl.IndexOf(':');
+                string trimmed = decl.Trim();
+                if (string.IsNullOrWhiteSpace(trimmed)) continue;
+
+                int colonIndex = trimmed.IndexOf(':');
                 if (colonIndex > 0)
                 {
-                    string prop = decl.Substring(0, colonIndex).Trim();
-                    string val = decl.Substring(colonIndex + 1).Trim();
-                    style.SetProperty(prop, val);
+                    string prop = trimmed.Substring(0, colonIndex).Trim();
+                    string val = trimmed.Substring(colonIndex + 1).Trim();
+
+                    if (!string.IsNullOrEmpty(prop) && !string.IsNullOrEmpty(val))
+                    {
+                        int secondaryColon = val.IndexOf(':');
+                        if (secondaryColon > 0)
+                        {
+                            int spaceBeforeKey = val.LastIndexOf(' ', secondaryColon);
+                            if (spaceBeforeKey > 0)
+                            {
+                                string val1 = val.Substring(0, spaceBeforeKey).Trim();
+                                string subDecl = val.Substring(spaceBeforeKey).Trim();
+                                style.SetProperty(prop, val1);
+                                ParseDeclarations(subDecl, style);
+                                continue;
+                            }
+                        }
+
+                        style.SetProperty(prop, val);
+                    }
                 }
             }
         }

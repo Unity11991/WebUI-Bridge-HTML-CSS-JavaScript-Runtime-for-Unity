@@ -372,5 +372,120 @@ namespace WebUIBridge.Tests
             eventSystem.HandleButtonClick(subBtn);
             Assert.That(form.GetAttribute("data-last-submitted-url"), Is.EqualTo("/submit?username=Alice&selectVal=Group1%3A%20Val%201"));
         }
+
+        [Test]
+        public void Canvas_Renders2DGraphics_ViaJavaScriptAndContext()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <body>
+                    <canvas id='myCanvas' width='200' height='100'></canvas>
+                </body>
+                </html>";
+
+            var doc = WebUIBridge.Runtime.HTML.HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIStyleEngine();
+            var renderer = new WebUIBridge.Runtime.Rendering.WebUIRenderer();
+            var rootVe = renderer.Render(doc, styleEngine);
+            var canvasElem = doc.GetElementById("myCanvas");
+
+            Assert.That(canvasElem, Is.Not.Null);
+            Assert.That(canvasElem.CanvasContext, Is.Not.Null);
+            Assert.That(canvasElem.CanvasContext.Width, Is.EqualTo(200));
+            Assert.That(canvasElem.CanvasContext.Height, Is.EqualTo(100));
+
+            // Test 2D context drawing commands
+            var ctx = canvasElem.CanvasContext;
+            ctx.SetFillStyle("#38bdf8");
+            ctx.FillRect(10, 10, 50, 40);
+            ctx.BeginPath();
+            ctx.Arc(100, 50, 20, 0, (float)(2 * System.Math.PI));
+            ctx.SetFillStyle("#f43f5e");
+            ctx.Fill();
+
+            Assert.That(ctx.Texture, Is.Not.Null);
+        }
+
+        [Test]
+        public void SVG_RendersVectorGraphics_RectCirclePathPolygon()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <body>
+                    <svg id='mySvg' width='200' height='100'>
+                        <rect x='10' y='10' width='80' height='40' fill='#38bdf8' stroke='#ffffff' stroke-width='2' />
+                        <circle cx='150' cy='50' r='30' fill='#f43f5e' />
+                        <polygon points='10,80 40,60 70,80' fill='#10b981' />
+                        <path d='M 100 80 L 120 60 L 140 80 Z' fill='#a855f7' />
+                    </svg>
+                </body>
+                </html>";
+
+            var doc = WebUIBridge.Runtime.HTML.HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIStyleEngine();
+            var renderer = new WebUIBridge.Runtime.Rendering.WebUIRenderer();
+            var rootVe = renderer.Render(doc, styleEngine);
+            var svgElem = doc.GetElementById("mySvg");
+
+            Assert.That(svgElem, Is.Not.Null);
+            Assert.That(rootVe, Is.Not.Null);
+
+            UnityEngine.Texture2D svgTex = WebUIBridge.Runtime.SVG.SVGRenderer.RenderSVGToTexture(svgElem, 200, 100);
+            Assert.That(svgTex, Is.Not.Null);
+            Assert.That(svgTex.width, Is.EqualTo(200));
+            Assert.That(svgTex.height, Is.EqualTo(100));
+        }
+
+        [Test]
+        public void Media_RendersVideoAudioAndYouTubeEmbed()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <body>
+                    <video id='myVideo' width='400' height='225' controls src='movie.mp4'></video>
+                    <audio id='myAudio' controls src='track.mp3'></audio>
+                    <iframe id='ytFrame' width='560' height='315' src='https://www.youtube.com/embed/dQw4w9WgXcQ'></iframe>
+                </body>
+                </html>";
+
+            var doc = WebUIBridge.Runtime.HTML.HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIStyleEngine();
+            var renderer = new WebUIBridge.Runtime.Rendering.WebUIRenderer();
+            var rootVe = renderer.Render(doc, styleEngine);
+
+            Assert.That(doc.GetElementById("myVideo"), Is.Not.Null);
+            Assert.That(doc.GetElementById("myAudio"), Is.Not.Null);
+            Assert.That(doc.GetElementById("ytFrame"), Is.Not.Null);
+            Assert.That(rootVe, Is.Not.Null);
+            Assert.That(WebUIBridge.Runtime.Media.WebUIMediaEngine.ExtractYouTubeId("https://www.youtube.com/embed/dQw4w9WgXcQ"), Is.EqualTo("dQw4w9WgXcQ"));
+        }
+
+        [Test]
+        public void WebAPIs_ExecuteStorage_Geolocation_SSE_Workers_And_DragDrop()
+        {
+            var ls = new WebUIBridge.Runtime.WebAPIs.WebStorageJSProxy(isLocal: true);
+            ls.clear();
+            ls.setItem("user", "antigravity");
+            Assert.That(ls.getItem("user"), Is.EqualTo("antigravity"));
+            Assert.That(ls.length, Is.EqualTo(1));
+            ls.removeItem("user");
+            Assert.That(ls.getItem("user"), Is.Null);
+
+            var ss = new WebUIBridge.Runtime.WebAPIs.WebStorageJSProxy(isLocal: false);
+            ss.setItem("session_token", "abc12345");
+            Assert.That(ss.getItem("session_token"), Is.EqualTo("abc12345"));
+
+            var engine = new Jint.Engine();
+            var geo = new WebUIBridge.Runtime.WebAPIs.GeolocationJSProxy(engine);
+            Assert.That(geo, Is.Not.Null);
+
+            var dt = new WebUIBridge.Runtime.WebAPIs.DataTransferJSProxy();
+            dt.setData("text/plain", "Hello Drag & Drop");
+            Assert.That(dt.getData("text/plain"), Is.EqualTo("Hello Drag & Drop"));
+
+            var evtSource = new WebUIBridge.Runtime.WebAPIs.EventSourceJSProxy(engine, "https://echo.websocket.events");
+            Assert.That(evtSource.url, Is.EqualTo("https://echo.websocket.events"));
+            evtSource.close();
+        }
     }
 }

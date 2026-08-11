@@ -1,9 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 
 namespace WebUIBridge.Runtime.DOM
 {
-    public class ClassList
+    public class ClassList : IEnumerable<string>
     {
         private readonly Element _ownerElement;
         private readonly HashSet<string> _classes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -91,6 +92,16 @@ namespace WebUIBridge.Runtime.DOM
         public override string ToString()
         {
             return string.Join(" ", _classes);
+        }
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            return _classes.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
         }
     }
 }

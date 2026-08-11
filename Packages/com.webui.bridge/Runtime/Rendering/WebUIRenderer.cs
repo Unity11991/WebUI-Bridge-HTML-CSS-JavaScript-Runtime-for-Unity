@@ -35,24 +35,25 @@ namespace WebUIBridge.Runtime.Rendering
 
             if (styleEngine != null)
             {
-                var styleNodes = document.QuerySelectorAll("style");
-                foreach (var styleElem in styleNodes)
+                var styleAndLinkNodes = document.QuerySelectorAll("style, link");
+                foreach (var elem in styleAndLinkNodes)
                 {
-                    if (!string.IsNullOrWhiteSpace(styleElem.TextContent))
+                    if (elem.TagName.Equals("STYLE", StringComparison.OrdinalIgnoreCase))
                     {
-                        styleEngine.ParseStyleSheet(styleElem.TextContent);
+                        if (!string.IsNullOrWhiteSpace(elem.TextContent))
+                        {
+                            styleEngine.ParseStyleSheet(elem.TextContent);
+                        }
                     }
-                }
-
-                var linkNodes = document.QuerySelectorAll("link");
-                foreach (var linkElem in linkNodes)
-                {
-                    string rel = linkElem.GetAttribute("rel") ?? "";
-                    string href = linkElem.GetAttribute("href") ?? "";
-
-                    if (rel.Equals("stylesheet", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(href))
+                    else if (elem.TagName.Equals("LINK", StringComparison.OrdinalIgnoreCase))
                     {
-                        LoadAndParseExternalStyleSheet(href, styleEngine, assetLoader);
+                        string rel = elem.GetAttribute("rel") ?? "";
+                        string href = elem.GetAttribute("href") ?? "";
+
+                        if (rel.Equals("stylesheet", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(href))
+                        {
+                            LoadAndParseExternalStyleSheet(href, styleEngine, assetLoader);
+                        }
                     }
                 }
             }
@@ -72,15 +73,34 @@ namespace WebUIBridge.Runtime.Rendering
             scrollView.style.position = Position.Absolute;
             scrollView.style.left = 0;
             scrollView.style.right = 0;
-            scrollView.style.top = 0;
-            scrollView.style.bottom = 0;
+            scrollView.style.borderTopWidth = 0;
+            scrollView.style.borderRightWidth = 0;
+            scrollView.style.borderBottomWidth = 0;
+            scrollView.style.borderLeftWidth = 0;
+
+            scrollView.contentContainer.style.flexGrow = 1;
+            scrollView.contentContainer.style.minHeight = Length.Percent(100);
+            scrollView.contentContainer.style.width = Length.Percent(100);
+
+            string bgAttachment = "scroll";
+            if (styleEngine != null && document.Body != null)
+            {
+                var bodyStyle = styleEngine.ResolveComputedStyle(document.Body) as CSSStyleDeclaration;
+                if (bodyStyle != null)
+                {
+                    string att = bodyStyle.GetPropertyValue("background-attachment");
+                    if (!string.IsNullOrEmpty(att)) bgAttachment = att.ToLowerInvariant().Trim();
+                }
+            }
+            if (document.Body != null)
+            {
+                string inlineAtt = document.Body.InlineStyles.GetPropertyValue("background-attachment");
+                if (!string.IsNullOrEmpty(inlineAtt)) bgAttachment = inlineAtt.ToLowerInvariant().Trim();
+            }
 
             if (rootVe != null)
             {
-                if (rootVe.style.backgroundColor.keyword != StyleKeyword.Null && rootVe.style.backgroundColor.value != Color.clear)
-                {
-                    scrollView.style.backgroundColor = rootVe.style.backgroundColor;
-                }
+                UpdateBodyCanvasBackground(document, rootVe, scrollView, styleEngine);
                 scrollView.Add(rootVe);
             }
 
@@ -119,6 +139,60 @@ namespace WebUIBridge.Runtime.Rendering
                         labelElem.text = GetFormattedTextContent(elem, styleEngine);
                     }
                 }
+            }
+
+            if (document.Body != null && _nodeToVeMap.TryGetValue(document.Body, out VisualElement rootVe) && _currentScrollView != null)
+            {
+                UpdateBodyCanvasBackground(document, rootVe, _currentScrollView, styleEngine);
+            }
+        }
+
+        private void UpdateBodyCanvasBackground(Document document, VisualElement rootVe, ScrollView scrollView, IWebUIStyleEngine? styleEngine)
+        {
+            if (document == null || document.Body == null || rootVe == null || scrollView == null) return;
+
+            string bgAttachment = "scroll";
+            if (styleEngine != null)
+            {
+                var bodyStyle = styleEngine.ResolveComputedStyle(document.Body) as CSSStyleDeclaration;
+                if (bodyStyle != null)
+                {
+                    string att = bodyStyle.GetPropertyValue("background-attachment");
+                    if (!string.IsNullOrEmpty(att)) bgAttachment = att.ToLowerInvariant().Trim();
+                }
+            }
+            string inlineAtt = document.Body.InlineStyles.GetPropertyValue("background-attachment");
+            if (!string.IsNullOrEmpty(inlineAtt)) bgAttachment = inlineAtt.ToLowerInvariant().Trim();
+
+            if (rootVe.style.backgroundColor.keyword != StyleKeyword.Null && rootVe.style.backgroundColor.value != Color.clear)
+            {
+                scrollView.style.backgroundColor = rootVe.style.backgroundColor;
+            }
+
+            if (rootVe.style.backgroundImage.keyword != StyleKeyword.Null && rootVe.style.backgroundImage.value != null)
+            {
+                if (bgAttachment == "fixed")
+                {
+                    scrollView.contentContainer.style.backgroundImage = null;
+
+                    scrollView.style.backgroundImage = rootVe.style.backgroundImage;
+                    scrollView.style.backgroundRepeat = rootVe.style.backgroundRepeat;
+                    scrollView.style.backgroundPositionX = rootVe.style.backgroundPositionX;
+                    scrollView.style.backgroundPositionY = rootVe.style.backgroundPositionY;
+                    scrollView.style.unityBackgroundScaleMode = rootVe.style.unityBackgroundScaleMode;
+                }
+                else
+                {
+                    scrollView.style.backgroundImage = null;
+
+                    scrollView.contentContainer.style.backgroundImage = rootVe.style.backgroundImage;
+                    scrollView.contentContainer.style.backgroundRepeat = rootVe.style.backgroundRepeat;
+                    scrollView.contentContainer.style.backgroundPositionX = rootVe.style.backgroundPositionX;
+                    scrollView.contentContainer.style.backgroundPositionY = rootVe.style.backgroundPositionY;
+                    scrollView.contentContainer.style.unityBackgroundScaleMode = rootVe.style.unityBackgroundScaleMode;
+                }
+
+                rootVe.style.backgroundImage = null;
             }
         }
 
@@ -568,6 +642,74 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = dropdown;
                     break;
 
+                case "canvas":
+                    int cWidth = 300;
+                    int cHeight = 150;
+                    if (int.TryParse(elem.GetAttribute("width"), out int parsedW)) cWidth = parsedW;
+                    if (int.TryParse(elem.GetAttribute("height"), out int parsedH)) cHeight = parsedH;
+
+                    if (elem.CanvasContext == null)
+                    {
+                        elem.CanvasContext = new WebUIBridge.Runtime.Canvas.Canvas2DContext(cWidth, cHeight);
+                    }
+                    else
+                    {
+                        elem.CanvasContext.Resize(cWidth, cHeight);
+                    }
+
+                    var canvasVe = new VisualElement();
+                    canvasVe.style.width = cWidth;
+                    canvasVe.style.height = cHeight;
+                    canvasVe.style.backgroundImage = new StyleBackground(elem.CanvasContext.Texture);
+
+                    elem.CanvasContext.OnCanvasUpdated = () =>
+                    {
+                        canvasVe.style.backgroundImage = new StyleBackground(elem.CanvasContext.Texture);
+                        canvasVe.MarkDirtyRepaint();
+                    };
+
+                    ve = canvasVe;
+                    break;
+
+                case "svg":
+                    int svgW = 300, svgH = 150;
+                    if (int.TryParse(elem.GetAttribute("width"), out int sW)) svgW = sW;
+                    if (int.TryParse(elem.GetAttribute("height"), out int sH)) svgH = sH;
+
+                    Texture2D svgTex = WebUIBridge.Runtime.SVG.SVGRenderer.RenderSVGToTexture(elem, svgW, svgH);
+
+                    var svgVe = new VisualElement();
+                    svgVe.style.width = svgW;
+                    svgVe.style.height = svgH;
+                    svgVe.style.backgroundImage = new StyleBackground(svgTex);
+                    ve = svgVe;
+                    break;
+
+                case "video":
+                    ve = WebUIBridge.Runtime.Media.WebUIMediaEngine.CreateVideoPlayer(elem);
+                    break;
+
+                case "audio":
+                    ve = WebUIBridge.Runtime.Media.WebUIMediaEngine.CreateAudioPlayer(elem);
+                    break;
+
+                case "iframe":
+                case "embed":
+                    string iframeSrc = elem.GetAttribute("src") ?? "";
+                    if (iframeSrc.Contains("youtube") || iframeSrc.Contains("youtu.be"))
+                    {
+                        ve = WebUIBridge.Runtime.Media.WebUIMediaEngine.CreateYouTubeEmbed(elem);
+                    }
+                    else
+                    {
+                        var iframeContainer = new VisualElement();
+                        iframeContainer.style.width = 400;
+                        iframeContainer.style.height = 200;
+                        iframeContainer.style.backgroundColor = new Color(0.12f, 0.16f, 0.23f);
+                        ve = iframeContainer;
+                    }
+                    break;
+
                 case "unity-slider":
                     var uSlider = new Slider();
                     if (float.TryParse(elem.GetAttribute("min") ?? "0", out float minVal)) uSlider.lowValue = minVal;
@@ -769,8 +911,6 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = new VisualElement();
                     break;
 
-                case "svg":
-                case "path":
                 case "icon":
                     var iconImg = new Image();
                     string pathData = elem.GetAttribute("d") ?? "";
@@ -991,7 +1131,7 @@ namespace WebUIBridge.Runtime.Rendering
                 ve.style.opacity = 0.5f;
             }
 
-            ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
+            ApplyComputedStylesToVisualElement(elem, ve, styleEngine, assetLoader);
             return ve;
         }
 
@@ -1219,14 +1359,14 @@ namespace WebUIBridge.Runtime.Rendering
             }
         }
 
-        private void ApplyComputedStylesToVisualElement(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine)
+        private void ApplyComputedStylesToVisualElement(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine, IWebUIAssetLoader? assetLoader = null)
         {
             if (styleEngine != null)
             {
                 var computedStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
                 if (computedStyle != null)
                 {
-                    WebUILayoutEngine.ApplyStyleToVisualElement(computedStyle, ve);
+                    WebUILayoutEngine.ApplyStyleToVisualElement(computedStyle, ve, assetLoader);
                 }
             }
 
@@ -1235,7 +1375,7 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 inlineDecl.SetProperty(style.Key, style.Value);
             }
-            WebUILayoutEngine.ApplyStyleToVisualElement(inlineDecl, ve);
+            WebUILayoutEngine.ApplyStyleToVisualElement(inlineDecl, ve, assetLoader);
 
             bool hasFloatedChild = false;
             foreach (var childNode in elem.ChildNodes)

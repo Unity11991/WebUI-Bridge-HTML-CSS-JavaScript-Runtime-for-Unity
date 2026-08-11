@@ -1,15 +1,46 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace WebUIBridge.Runtime.Style
 {
-    public class CSSStyleDeclaration
+    public class CSSStyleDeclaration : IEnumerable<KeyValuePair<string, string>>
     {
         private readonly Dictionary<string, string> _properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _importantProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyDictionary<string, string> Properties => _properties;
+
+        public string CssText
+        {
+            get
+            {
+                var sb = new System.Text.StringBuilder();
+                foreach (var kvp in _properties)
+                {
+                    sb.Append(kvp.Key).Append(": ").Append(kvp.Value);
+                    if (_importantProperties.Contains(kvp.Key)) sb.Append(" !important");
+                    sb.Append("; ");
+                }
+                return sb.ToString();
+            }
+            set
+            {
+                Clear();
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    var parsed = CSSParser.ParseInlineStyle(value);
+                    Merge(parsed);
+                }
+            }
+        }
+
+        public void Clear()
+        {
+            _properties.Clear();
+            _importantProperties.Clear();
+        }
 
         public void SetProperty(string propertyName, string value, bool isImportant = false)
         {
@@ -23,7 +54,6 @@ namespace WebUIBridge.Runtime.Style
                 isImportant = true;
             }
 
-            // Only overwrite if existing property is not !important or incoming property is !important
             if (isImportant || !_importantProperties.Contains(key))
             {
                 _properties[key] = val;
@@ -82,6 +112,16 @@ namespace WebUIBridge.Runtime.Style
                 }
                 return !string.IsNullOrEmpty(found) ? found : fallback;
             });
+        }
+
+        public IEnumerator<KeyValuePair<string, string>> GetEnumerator()
+        {
+            return _properties.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
         }
     }
 }

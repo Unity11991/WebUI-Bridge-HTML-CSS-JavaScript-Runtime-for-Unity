@@ -25,6 +25,7 @@ namespace WebUIBridge.Runtime.Events
         public double TimeStamp { get; }
         public float clientX { get; set; }
         public float clientY { get; set; }
+        public object? DataTransfer { get; set; }
 
         public DOMEvent(string type, bool bubbles = true, bool cancelable = true)
         {
@@ -32,6 +33,11 @@ namespace WebUIBridge.Runtime.Events
             Bubbles = bubbles;
             Cancelable = cancelable;
             TimeStamp = DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalMilliseconds;
+        }
+
+        public DOMEvent(string type, Node target, bool bubbles = true, bool cancelable = true) : this(type, bubbles, cancelable)
+        {
+            Target = target;
         }
 
         public void StopPropagation()

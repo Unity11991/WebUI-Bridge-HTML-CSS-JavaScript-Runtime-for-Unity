@@ -1,187 +1,71 @@
 <!DOCTYPE html>
 <html>
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Comprehensive HTML Forms &amp; Inputs Showcase</title>
   <style>
-    body {
-      background-color: #0f172a;
-      color: #f8fafc;
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      padding: 24px;
+    p.dotted {
+      border-style: dotted;
     }
 
-    h2 {
-      color: #38bdf8;
-      border-bottom: 2px solid #334155;
-      padding-bottom: 8px;
-      margin-bottom: 16px;
+    p.dashed {
+      border-style: dashed;
     }
 
-    .form-card {
-      background-color: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 24px;
-      margin-bottom: 20px;
+    p.solid {
+      border-style: solid;
     }
 
-    .form-group {
-      margin-bottom: 14px;
+    p.double {
+      border-style: double;
     }
 
-    label {
-      color: #94a3b8;
-      font-size: 14px;
-      margin-bottom: 4px;
-      display: block;
+    p.groove {
+      border-style: groove;
     }
 
-    .radio-group, .checkbox-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 4px;
-      margin-bottom: 8px;
+    p.ridge {
+      border-style: ridge;
     }
 
-    .btn-container {
-      display: flex;
-      gap: 10px;
-      margin-top: 16px;
+    p.inset {
+      border-style: inset;
     }
 
-    button, input[type="submit"], input[type="reset"] {
-      background-color: #38bdf8;
-      color: #0f172a;
-      border: none;
-      border-radius: 6px;
-      padding: 8px 16px;
-      font-weight: bold;
-      cursor: pointer;
+    p.outset {
+      border-style: outset;
     }
 
-    input[type="reset"] {
-      background-color: #475569;
-      color: #f8fafc;
+    p.none {
+      border-style: none;
+    }
+
+    p.hidden {
+      border-style: hidden;
+    }
+
+    p.mix {
+      border-style: dotted dashed solid double;
     }
   </style>
 </head>
+
 <body>
 
-  <h2>Comprehensive HTML Forms &amp; Input Controls</h2>
+  <h2>The border-style Property</h2>
+  <p>This property specifies what kind of border to display:</p>
 
-  <div class="form-card">
-    <form action="/action_page" method="GET" target="_blank">
-      
-      <fieldset>
-        <legend>Text &amp; Security Inputs</legend>
-
-        <div class="form-group">
-          <label for="fname">First Name (Required, Placeholder)</label>
-          <input type="text" id="fname" name="fname" value="John" placeholder="Enter first name..." required maxlength="20">
-        </div>
-
-        <div class="form-group">
-          <label for="lname">Last Name (Readonly)</label>
-          <input type="text" id="lname" name="lname" value="Doe" readonly>
-        </div>
-
-        <div class="form-group">
-          <label for="pass">Password Input</label>
-          <input type="password" id="pass" name="password" value="Secret123" placeholder="Enter password...">
-        </div>
-
-        <div class="form-group">
-          <label for="email">Email &amp; URL Inputs</label>
-          <input type="email" id="email" name="email" value="john@example.com" placeholder="user@domain.com">
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Numeric, Choice &amp; Option Elements</legend>
-
-        <div class="form-group">
-          <label for="age">Age (Number Input: min 18, max 99)</label>
-          <input type="number" id="age" name="age" value="25" min="18" max="99">
-        </div>
-
-        <div class="form-group">
-          <label for="volume">Skill Level (Range Slider: 0 to 100)</label>
-          <input type="range" id="volume" name="volume" value="75" min="0" max="100">
-        </div>
-
-        <div class="form-group">
-          <label for="favColor">Avatar Theme (Color Input)</label>
-          <input type="color" id="favColor" name="avatarColor" value="#38bdf8">
-        </div>
-
-        <div class="form-group">
-          <label for="regionSelect">Region (Select with OptGroup)</label>
-          <select id="regionSelect" name="region">
-            <optgroup label="Americas">
-              <option value="us-east">US East</option>
-              <option value="us-west">US West</option>
-            </optgroup>
-            <optgroup label="Europe">
-              <option value="eu-central" selected>Europe Central</option>
-              <option value="eu-north">Europe North</option>
-            </optgroup>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Character Role (Radio Group)</label>
-          <div class="radio-group">
-            <input type="radio" id="role1" name="role" value="warrior" checked>
-            <label for="role1">Warrior</label>
-          </div>
-          <div class="radio-group">
-            <input type="radio" id="role2" name="role" value="mage">
-            <label for="role2">Mage</label>
-          </div>
-        </div>
-
-        <div class="checkbox-group">
-          <input type="checkbox" id="newsletter" name="newsletter" checked>
-          <label for="newsletter">Subscribe to Monthly Updates</label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Files, Dates &amp; Multi-line Text</legend>
-
-        <div class="form-group">
-          <label for="avatarFile">Upload Avatar (File Input)</label>
-          <input type="file" id="avatarFile" name="avatar">
-        </div>
-
-        <div class="form-group">
-          <label for="dob">Date of Birth (Date Input)</label>
-          <input type="date" id="dob" name="dob" value="2000-01-15">
-        </div>
-
-        <div class="form-group">
-          <label for="comments">Player Bio (Textarea with MaxLength)</label>
-          <textarea id="comments" name="comments" rows="3" placeholder="Tell us about yourself..." maxlength="150">Gamer and quest explorer.</textarea>
-        </div>
-
-        <div class="form-group">
-          <label>Form Calculation Result (Output Element)</label>
-          <output id="calcOutput">Score: 100 PTS</output>
-        </div>
-      </fieldset>
-
-      <input type="hidden" name="sessionId" value="SESS_998231">
-
-      <div class="btn-container">
-        <input type="submit" value="Submit Form">
-        <input type="reset" value="Reset Controls">
-      </div>
-
-    </form>
-  </div>
+  <p class="dotted">A dotted border.</p>
+  <p class="dashed">A dashed border.</p>
+  <p class="solid">A solid border.</p>
+  <p class="double">A double border.</p>
+  <p class="groove">A groove border.</p>
+  <p class="ridge">A ridge border.</p>
+  <p class="inset">An inset border.</p>
+  <p class="outset">An outset border.</p>
+  <p class="none">No border.</p>
+  <p class="hidden">A hidden border.</p>
+  <p class="mix">A mixed border.</p>
 
 </body>
+
 </html>

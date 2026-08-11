@@ -26,7 +26,7 @@ namespace WebUIBridge.Runtime.Layout
             }
         }
 
-        public static void ApplyStyleToVisualElement(CSSStyleDeclaration cssStyle, VisualElement ve)
+        public static void ApplyStyleToVisualElement(CSSStyleDeclaration cssStyle, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
         {
             if (cssStyle == null || ve == null) return;
 
@@ -35,11 +35,11 @@ namespace WebUIBridge.Runtime.Layout
                 string prop = kvp.Key;
                 string val = kvp.Value;
 
-                ApplySingleProperty(prop, val, ve);
+                ApplySingleProperty(prop, val, ve, assetLoader);
             }
         }
 
-        private static void ApplySingleProperty(string prop, string val, VisualElement ve)
+        private static void ApplySingleProperty(string prop, string val, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
         {
             IStyle s = ve.style;
             if (string.IsNullOrWhiteSpace(prop)) return;
@@ -167,10 +167,7 @@ namespace WebUIBridge.Runtime.Layout
 
                 // Margins & Padding
                 case "margin":
-                    if (TryParseLength(val, out Length m))
-                    {
-                        s.marginTop = m; s.marginRight = m; s.marginBottom = m; s.marginLeft = m;
-                    }
+                    ApplyFourSidesLength(val, (t, r, b, l) => { s.marginTop = t; s.marginRight = r; s.marginBottom = b; s.marginLeft = l; });
                     break;
                 case "margin-top": if (TryParseLength(val, out Length mt)) s.marginTop = mt; break;
                 case "margin-bottom": if (TryParseLength(val, out Length mb)) s.marginBottom = mb; break;
@@ -178,10 +175,7 @@ namespace WebUIBridge.Runtime.Layout
                 case "margin-right": if (TryParseLength(val, out Length mr)) s.marginRight = mr; break;
 
                 case "padding":
-                    if (TryParseLength(val, out Length p))
-                    {
-                        s.paddingTop = p; s.paddingRight = p; s.paddingBottom = p; s.paddingLeft = p;
-                    }
+                    ApplyFourSidesLength(val, (t, r, b, l) => { s.paddingTop = t; s.paddingRight = r; s.paddingBottom = b; s.paddingLeft = l; });
                     break;
                 case "padding-top": if (TryParseLength(val, out Length pt)) s.paddingTop = pt; break;
                 case "padding-bottom": if (TryParseLength(val, out Length pb)) s.paddingBottom = pb; break;
@@ -215,10 +209,46 @@ namespace WebUIBridge.Runtime.Layout
                             }
                         }
                     }
+                    else if (val.Contains("url("))
+                    {
+                        string imgUrl = ExtractUrlFromCss(val);
+                        if (!string.IsNullOrEmpty(imgUrl))
+                        {
+                            Texture2D? tex = LoadTextureFromUrlOrPath(imgUrl, assetLoader);
+                            if (tex != null)
+                            {
+                                s.backgroundImage = tex;
+                                if (ve != null)
+                                {
+                                    ve.style.backgroundImage = tex;
+                                }
+                            }
+                        }
+                    }
                     else if (ParseColor(val, out Color bgVal))
                     {
                         s.backgroundColor = bgVal;
                     }
+                    break;
+
+                case "background-size":
+                    if (val == "cover") s.unityBackgroundScaleMode = ScaleMode.ScaleAndCrop;
+                    else if (val == "contain") s.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+                    else if (val == "stretch" || val == "100% 100%") s.unityBackgroundScaleMode = ScaleMode.StretchToFill;
+                    break;
+
+                case "background-repeat":
+                    if (ve != null) ApplyBackgroundRepeat(ve, val);
+                    break;
+
+                case "background-attachment":
+                    // Stored in CSSStyleDeclaration for background positioning engine
+                    break;
+
+                case "background-position":
+                case "background-position-x":
+                case "background-position-y":
+                    if (ve != null) ApplyBackgroundPosition(ve, prop, val);
                     break;
 
                 case "background-color":
@@ -369,20 +399,68 @@ namespace WebUIBridge.Runtime.Layout
                     if (TryParseLength(val, out Length bbrr)) s.borderBottomRightRadius = bbrr;
                     break;
 
+                case "border":
+                    ApplyBorderShorthand(s, "all", val, ve);
+                    break;
+                case "border-top":
+                    ApplyBorderShorthand(s, "top", val, ve);
+                    break;
+                case "border-right":
+                    ApplyBorderShorthand(s, "right", val, ve);
+                    break;
+                case "border-bottom":
+                    ApplyBorderShorthand(s, "bottom", val, ve);
+                    break;
+                case "border-left":
+                    ApplyBorderShorthand(s, "left", val, ve);
+                    break;
+
+                case "border-style":
+                    ApplyFourSidesBorderStyle(s, val, ve);
+                    break;
+                case "border-top-style":
+                    ApplyBorderStyle(s, "top", val, ve);
+                    break;
+                case "border-right-style":
+                    ApplyBorderStyle(s, "right", val, ve);
+                    break;
+                case "border-bottom-style":
+                    ApplyBorderStyle(s, "bottom", val, ve);
+                    break;
+                case "border-left-style":
+                    ApplyBorderStyle(s, "left", val, ve);
+                    break;
+
                 case "border-color":
-                    if (ParseColor(val, out Color bCol))
-                    {
-                        s.borderTopColor = bCol; s.borderRightColor = bCol;
-                        s.borderBottomColor = bCol; s.borderLeftColor = bCol;
-                    }
+                    ApplyFourSidesColor(s, val, ve);
+                    break;
+                case "border-top-color":
+                    if (ParseColor(val, out Color btc)) s.borderTopColor = btc;
+                    break;
+                case "border-right-color":
+                    if (ParseColor(val, out Color brc)) s.borderRightColor = brc;
+                    break;
+                case "border-bottom-color":
+                    if (ParseColor(val, out Color bbc)) s.borderBottomColor = bbc;
+                    break;
+                case "border-left-color":
+                    if (ParseColor(val, out Color blc)) s.borderLeftColor = blc;
                     break;
 
                 case "border-width":
-                    if (TryParseFloat(val, out float bw))
-                    {
-                        s.borderTopWidth = bw; s.borderRightWidth = bw;
-                        s.borderBottomWidth = bw; s.borderLeftWidth = bw;
-                    }
+                    ApplyFourSidesFloat(s, val, (t, r, b, l) => { s.borderTopWidth = t; s.borderRightWidth = r; s.borderBottomWidth = b; s.borderLeftWidth = l; }, ve);
+                    break;
+                case "border-top-width":
+                    if (TryParseFloat(val, out float btw)) s.borderTopWidth = btw;
+                    break;
+                case "border-right-width":
+                    if (TryParseFloat(val, out float brw)) s.borderRightWidth = brw;
+                    break;
+                case "border-bottom-width":
+                    if (TryParseFloat(val, out float bbw)) s.borderBottomWidth = bbw;
+                    break;
+                case "border-left-width":
+                    if (TryParseFloat(val, out float blw)) s.borderLeftWidth = blw;
                     break;
 
                 case "transition-duration":
@@ -890,6 +968,430 @@ namespace WebUIBridge.Runtime.Layout
                     hasBasis = true;
                 }
             }
+        }
+
+        public static string ExtractUrlFromCss(string input)
+        {
+            if (string.IsNullOrWhiteSpace(input)) return string.Empty;
+            int urlIdx = input.IndexOf("url(", StringComparison.OrdinalIgnoreCase);
+            if (urlIdx >= 0)
+            {
+                int openParen = urlIdx + 4;
+                int closeParen = input.IndexOf(')', openParen);
+                if (closeParen > openParen)
+                {
+                    string rawUrl = input.Substring(openParen, closeParen - openParen).Trim();
+                    return rawUrl.Trim('\'', '"', ' ');
+                }
+            }
+            return string.Empty;
+        }
+
+        public static Texture2D? LoadTextureFromUrlOrPath(string src, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
+        {
+            if (string.IsNullOrWhiteSpace(src)) return null;
+
+            try
+            {
+                Texture2D? tex = assetLoader?.LoadTexture(src);
+                if (tex != null) return tex;
+
+                if (System.IO.File.Exists(src))
+                {
+                    byte[] fileData = System.IO.File.ReadAllBytes(src);
+                    var loadedTex = new Texture2D(2, 2);
+                    if (UnityEngine.ImageConversion.LoadImage(loadedTex, fileData)) return loadedTex;
+                }
+
+                string combined = System.IO.Path.Combine(UnityEngine.Application.dataPath, src);
+                if (System.IO.File.Exists(combined))
+                {
+                    byte[] fileData = System.IO.File.ReadAllBytes(combined);
+                    var loadedTex = new Texture2D(2, 2);
+                    if (UnityEngine.ImageConversion.LoadImage(loadedTex, fileData)) return loadedTex;
+                }
+            }
+            catch { }
+
+            return null;
+        }
+
+        public static void ApplyBackgroundRepeat(VisualElement ve, string val)
+        {
+            if (ve == null || string.IsNullOrWhiteSpace(val)) return;
+            val = val.ToLowerInvariant().Trim();
+
+            if (val == "no-repeat")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+            }
+            else if (val == "repeat")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.Repeat, Repeat.Repeat);
+            }
+            else if (val == "repeat-x")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.Repeat, Repeat.NoRepeat);
+            }
+            else if (val == "repeat-y")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.Repeat);
+            }
+            else if (val == "space")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.Space, Repeat.Space);
+            }
+            else if (val == "round")
+            {
+                ve.style.backgroundRepeat = new BackgroundRepeat(Repeat.Round, Repeat.Round);
+            }
+        }
+
+        public static void ApplyBackgroundPosition(VisualElement ve, string prop, string val)
+        {
+            if (ve == null || string.IsNullOrWhiteSpace(val)) return;
+            val = val.ToLowerInvariant().Trim();
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length == 1)
+            {
+                string p = parts[0];
+                if (p == "right")
+                {
+                    ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Right);
+                    ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                }
+                else if (p == "left")
+                {
+                    ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left);
+                    ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                }
+                else if (p == "top")
+                {
+                    ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                    ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+                }
+                else if (p == "bottom")
+                {
+                    ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                    ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Bottom);
+                }
+                else if (p == "center")
+                {
+                    ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                    ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                }
+                else if (TryParseLength(p, out Length len))
+                {
+                    if (prop.EndsWith("-y")) ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, len);
+                    else ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left, len);
+                }
+            }
+            else if (parts.Length >= 2)
+            {
+                string pX = parts[0];
+                string pY = parts[1];
+
+                if (pX == "right") ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Right);
+                else if (pX == "left") ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left);
+                else if (pX == "center") ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                else if (TryParseLength(pX, out Length lenX)) ve.style.backgroundPositionX = new BackgroundPosition(BackgroundPositionKeyword.Left, lenX);
+
+                if (pY == "top") ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+                else if (pY == "bottom") ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Bottom);
+                else if (pY == "center") ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Center);
+                else if (TryParseLength(pY, out Length lenY)) ve.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top, lenY);
+            }
+        }
+
+        private static void ApplyFourSidesLength(string val, Action<Length, Length, Length, Length> apply)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1)
+            {
+                if (TryParseLength(parts[0], out Length m)) apply(m, m, m, m);
+            }
+            else if (parts.Length == 2)
+            {
+                if (TryParseLength(parts[0], out Length tb) && TryParseLength(parts[1], out Length rl))
+                    apply(tb, rl, tb, rl);
+            }
+            else if (parts.Length == 3)
+            {
+                if (TryParseLength(parts[0], out Length t) && TryParseLength(parts[1], out Length rl) && TryParseLength(parts[2], out Length b))
+                    apply(t, rl, b, rl);
+            }
+            else if (parts.Length >= 4)
+            {
+                if (TryParseLength(parts[0], out Length t) && TryParseLength(parts[1], out Length r) && TryParseLength(parts[2], out Length b) && TryParseLength(parts[3], out Length l))
+                    apply(t, r, b, l);
+            }
+        }
+
+        private static void ApplyFourSidesFloat(IStyle s, string val, Action<float, float, float, float> apply, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            float t = 0, r = 0, b = 0, l = 0;
+            if (parts.Length == 1 && TryParseFloat(parts[0], out float f1))
+            {
+                t = r = b = l = f1;
+            }
+            else if (parts.Length == 2 && TryParseFloat(parts[0], out float fTb) && TryParseFloat(parts[1], out float fRl))
+            {
+                t = b = fTb; r = l = fRl;
+            }
+            else if (parts.Length == 3 && TryParseFloat(parts[0], out float fT) && TryParseFloat(parts[1], out float fRl3) && TryParseFloat(parts[2], out float fB))
+            {
+                t = fT; r = l = fRl3; b = fB;
+            }
+            else if (parts.Length >= 4 && TryParseFloat(parts[0], out float fT4) && TryParseFloat(parts[1], out float fR4) && TryParseFloat(parts[2], out float fB4) && TryParseFloat(parts[3], out float fL4))
+            {
+                t = fT4; r = fR4; b = fB4; l = fL4;
+            }
+
+            apply(t, r, b, l);
+
+            if (ve != null)
+            {
+                var bd = WebUIBridge.Runtime.Rendering.WebUICustomBorderRenderer.GetOrCreateBorderData(ve);
+                bd.TopWidth = t; bd.RightWidth = r; bd.BottomWidth = b; bd.LeftWidth = l;
+                s.borderTopWidth = 0f; s.borderRightWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f;
+            }
+        }
+
+        private static void ApplyFourSidesColor(IStyle s, string val, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            Color cT = Color.black, cR = Color.black, cB = Color.black, cL = Color.black;
+            if (parts.Length == 1 && ParseColor(parts[0], out Color c1))
+            {
+                cT = cR = cB = cL = c1;
+            }
+            else if (parts.Length == 2 && ParseColor(parts[0], out Color cTb) && ParseColor(parts[1], out Color cRl))
+            {
+                cT = cB = cTb; cR = cL = cRl;
+            }
+            else if (parts.Length == 3 && ParseColor(parts[0], out Color cT3) && ParseColor(parts[1], out Color cR3) && ParseColor(parts[2], out Color cB3))
+            {
+                cT = cT3; cR = cL = cR3; cB = cB3;
+            }
+            else if (parts.Length >= 4 && ParseColor(parts[0], out Color cT4) && ParseColor(parts[1], out Color cR4) && ParseColor(parts[2], out Color cB4) && ParseColor(parts[3], out Color cL4))
+            {
+                cT = cT4; cR = cR4; cB = cB4; cL = cL4;
+            }
+
+            s.borderTopColor = cT; s.borderRightColor = cR; s.borderBottomColor = cB; s.borderLeftColor = cL;
+
+            if (ve != null)
+            {
+                var bd = WebUIBridge.Runtime.Rendering.WebUICustomBorderRenderer.GetOrCreateBorderData(ve);
+                bd.TopColor = cT; bd.RightColor = cR; bd.BottomColor = cB; bd.LeftColor = cL;
+            }
+        }
+
+        private static void ApplyFourSidesBorderStyle(IStyle s, string val, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1)
+            {
+                ApplyBorderStyle(s, "all", parts[0], ve);
+            }
+            else if (parts.Length == 2)
+            {
+                ApplyBorderStyle(s, "top", parts[0], ve);
+                ApplyBorderStyle(s, "bottom", parts[0], ve);
+                ApplyBorderStyle(s, "right", parts[1], ve);
+                ApplyBorderStyle(s, "left", parts[1], ve);
+            }
+            else if (parts.Length == 3)
+            {
+                ApplyBorderStyle(s, "top", parts[0], ve);
+                ApplyBorderStyle(s, "right", parts[1], ve);
+                ApplyBorderStyle(s, "left", parts[1], ve);
+                ApplyBorderStyle(s, "bottom", parts[2], ve);
+            }
+            else if (parts.Length >= 4)
+            {
+                ApplyBorderStyle(s, "top", parts[0], ve);
+                ApplyBorderStyle(s, "right", parts[1], ve);
+                ApplyBorderStyle(s, "bottom", parts[2], ve);
+                ApplyBorderStyle(s, "left", parts[3], ve);
+            }
+        }
+
+        private static void ApplyBorderStyle(IStyle s, string side, string styleVal, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(styleVal)) return;
+            styleVal = styleVal.ToLowerInvariant().Trim();
+
+            float defaultWidth = (styleVal == "none" || styleVal == "hidden") ? 0f :
+                                 (styleVal == "double" || styleVal == "groove" || styleVal == "ridge" || styleVal == "inset" || styleVal == "outset") ? 3f : 2f;
+
+            Color curColor = GetEffectiveBorderColor(s, side);
+
+            if (side == "top" || side == "all")
+            {
+                if (s.borderTopWidth.keyword != StyleKeyword.Undefined && s.borderTopWidth.value == 0 && defaultWidth > 0) s.borderTopWidth = defaultWidth;
+                else if (s.borderTopWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderTopWidth = defaultWidth;
+                if (defaultWidth == 0) s.borderTopWidth = 0f;
+
+                if (styleVal == "inset" || styleVal == "groove") s.borderTopColor = MultiplyColor(curColor, 0.6f);
+                else if (styleVal == "outset" || styleVal == "ridge") s.borderTopColor = LightenColor(curColor, 0.3f);
+                else if (s.borderTopColor.keyword == StyleKeyword.Undefined || s.borderTopColor.value == Color.clear) s.borderTopColor = curColor;
+            }
+
+            if (side == "right" || side == "all")
+            {
+                if (s.borderRightWidth.keyword != StyleKeyword.Undefined && s.borderRightWidth.value == 0 && defaultWidth > 0) s.borderRightWidth = defaultWidth;
+                else if (s.borderRightWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderRightWidth = defaultWidth;
+                if (defaultWidth == 0) s.borderRightWidth = 0f;
+
+                if (styleVal == "inset" || styleVal == "groove") s.borderRightColor = LightenColor(curColor, 0.3f);
+                else if (styleVal == "outset" || styleVal == "ridge") s.borderRightColor = MultiplyColor(curColor, 0.6f);
+                else if (s.borderRightColor.keyword == StyleKeyword.Undefined || s.borderRightColor.value == Color.clear) s.borderRightColor = curColor;
+            }
+
+            if (side == "bottom" || side == "all")
+            {
+                if (s.borderBottomWidth.keyword != StyleKeyword.Undefined && s.borderBottomWidth.value == 0 && defaultWidth > 0) s.borderBottomWidth = defaultWidth;
+                else if (s.borderBottomWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderBottomWidth = defaultWidth;
+                if (defaultWidth == 0) s.borderBottomWidth = 0f;
+
+                if (styleVal == "inset" || styleVal == "groove") s.borderBottomColor = LightenColor(curColor, 0.3f);
+                else if (styleVal == "outset" || styleVal == "ridge") s.borderBottomColor = MultiplyColor(curColor, 0.6f);
+                else if (s.borderBottomColor.keyword == StyleKeyword.Undefined || s.borderBottomColor.value == Color.clear) s.borderBottomColor = curColor;
+            }
+
+            if (side == "left" || side == "all")
+            {
+                if (s.borderLeftWidth.keyword != StyleKeyword.Undefined && s.borderLeftWidth.value == 0 && defaultWidth > 0) s.borderLeftWidth = defaultWidth;
+                else if (s.borderLeftWidth.keyword == StyleKeyword.Undefined && defaultWidth > 0) s.borderLeftWidth = defaultWidth;
+                if (defaultWidth == 0) s.borderLeftWidth = 0f;
+
+                if (styleVal == "inset" || styleVal == "groove") s.borderLeftColor = MultiplyColor(curColor, 0.6f);
+                else if (styleVal == "outset" || styleVal == "ridge") s.borderLeftColor = LightenColor(curColor, 0.3f);
+                else if (s.borderLeftColor.keyword == StyleKeyword.Undefined || s.borderLeftColor.value == Color.clear) s.borderLeftColor = curColor;
+            }
+
+            if (ve != null)
+            {
+                var bd = WebUIBridge.Runtime.Rendering.WebUICustomBorderRenderer.GetOrCreateBorderData(ve);
+
+                if (side == "top" || side == "all")
+                {
+                    bd.TopStyle = styleVal;
+                    bd.TopWidth = (s.borderTopWidth.keyword != StyleKeyword.Undefined) ? s.borderTopWidth.value : defaultWidth;
+                    bd.TopColor = (s.borderTopColor.keyword != StyleKeyword.Undefined && s.borderTopColor.value != Color.clear) ? s.borderTopColor.value : curColor;
+                }
+                if (side == "right" || side == "all")
+                {
+                    bd.RightStyle = styleVal;
+                    bd.RightWidth = (s.borderRightWidth.keyword != StyleKeyword.Undefined) ? s.borderRightWidth.value : defaultWidth;
+                    bd.RightColor = (s.borderRightColor.keyword != StyleKeyword.Undefined && s.borderRightColor.value != Color.clear) ? s.borderRightColor.value : curColor;
+                }
+                if (side == "bottom" || side == "all")
+                {
+                    bd.BottomStyle = styleVal;
+                    bd.BottomWidth = (s.borderBottomWidth.keyword != StyleKeyword.Undefined) ? s.borderBottomWidth.value : defaultWidth;
+                    bd.BottomColor = (s.borderBottomColor.keyword != StyleKeyword.Undefined && s.borderBottomColor.value != Color.clear) ? s.borderBottomColor.value : curColor;
+                }
+                if (side == "left" || side == "all")
+                {
+                    bd.LeftStyle = styleVal;
+                    bd.LeftWidth = (s.borderLeftWidth.keyword != StyleKeyword.Undefined) ? s.borderLeftWidth.value : defaultWidth;
+                    bd.LeftColor = (s.borderLeftColor.keyword != StyleKeyword.Undefined && s.borderLeftColor.value != Color.clear) ? s.borderLeftColor.value : curColor;
+                }
+
+                s.borderTopWidth = 0f;
+                s.borderRightWidth = 0f;
+                s.borderBottomWidth = 0f;
+                s.borderLeftWidth = 0f;
+            }
+        }
+
+        private static void ApplyBorderShorthand(IStyle s, string side, string val, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            float width = 2f;
+            string style = "solid";
+            Color color = Color.clear;
+            bool colorFound = false;
+
+            foreach (var part in parts)
+            {
+                if (TryParseFloat(part, out float w))
+                {
+                    width = w;
+                }
+                else if (ParseColor(part, out Color c))
+                {
+                    color = c;
+                    colorFound = true;
+                }
+                else if (IsBorderStyleKeyword(part))
+                {
+                    style = part.ToLowerInvariant();
+                }
+            }
+
+            if (!colorFound) color = GetEffectiveBorderColor(s, side);
+
+            if (side == "top" || side == "all")
+            {
+                s.borderTopWidth = width;
+                s.borderTopColor = color;
+                ApplyBorderStyle(s, "top", style, ve);
+            }
+            if (side == "right" || side == "all")
+            {
+                s.borderRightWidth = width;
+                s.borderRightColor = color;
+                ApplyBorderStyle(s, "right", style, ve);
+            }
+            if (side == "bottom" || side == "all")
+            {
+                s.borderBottomWidth = width;
+                s.borderBottomColor = color;
+                ApplyBorderStyle(s, "bottom", style, ve);
+            }
+            if (side == "left" || side == "all")
+            {
+                s.borderLeftWidth = width;
+                s.borderLeftColor = color;
+                ApplyBorderStyle(s, "left", style, ve);
+            }
+        }
+
+        private static bool IsBorderStyleKeyword(string kw)
+        {
+            if (string.IsNullOrWhiteSpace(kw)) return false;
+            kw = kw.ToLowerInvariant().Trim();
+            return kw == "solid" || kw == "dotted" || kw == "dashed" || kw == "double" ||
+                   kw == "groove" || kw == "ridge" || kw == "inset" || kw == "outset" ||
+                   kw == "none" || kw == "hidden";
+        }
+
+        private static Color GetEffectiveBorderColor(IStyle s, string side)
+        {
+            if (s.borderTopColor.keyword != StyleKeyword.Undefined && s.borderTopColor.value != Color.clear) return s.borderTopColor.value;
+            if (s.color.keyword != StyleKeyword.Undefined && s.color.value != Color.clear) return s.color.value;
+            return new Color(0.2f, 0.2f, 0.2f, 1f);
+        }
+
+        private static Color MultiplyColor(Color c, float factor)
+        {
+            return new Color(Mathf.Clamp01(c.r * factor), Mathf.Clamp01(c.g * factor), Mathf.Clamp01(c.b * factor), c.a);
+        }
+
+        private static Color LightenColor(Color c, float amount)
+        {
+            return new Color(Mathf.Clamp01(c.r + amount), Mathf.Clamp01(c.g + amount), Mathf.Clamp01(c.b + amount), c.a);
         }
 
         public void Dispose()

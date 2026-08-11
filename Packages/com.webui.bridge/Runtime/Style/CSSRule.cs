@@ -10,6 +10,7 @@ namespace WebUIBridge.Runtime.Style
         public CSSSpecificity Specificity { get; }
         public CSSStyleDeclaration Style { get; } = new CSSStyleDeclaration();
         public string? MediaQueryCondition { get; set; }
+        public int SourceOrder { get; set; }
 
         public CSSRule(string selectorText)
         {

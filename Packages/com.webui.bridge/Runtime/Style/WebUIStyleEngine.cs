@@ -22,7 +22,12 @@ namespace WebUIBridge.Runtime.Style
         {
             if (string.IsNullOrWhiteSpace(cssSource)) return;
             var parsed = CSSParser.ParseFullStylesheet(cssSource);
-            _rules.AddRange(parsed.Rules);
+            int baseOrder = _rules.Count;
+            foreach (var rule in parsed.Rules)
+            {
+                rule.SourceOrder = baseOrder + rule.SourceOrder;
+                _rules.Add(rule);
+            }
             foreach (var kvp in parsed.Keyframes)
             {
                 _keyframes[kvp.Key] = kvp.Value;
@@ -117,8 +122,13 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
 
-            // Sort rules by specificity
-            matchingRules.Sort((a, b) => a.Specificity.CompareTo(b.Specificity));
+            // Stable sort: Specificity first (ascending), then SourceOrder (ascending)
+            matchingRules.Sort((a, b) =>
+            {
+                int specComp = a.Specificity.CompareTo(b.Specificity);
+                if (specComp != 0) return specComp;
+                return a.SourceOrder.CompareTo(b.SourceOrder);
+            });
 
             foreach (var rule in matchingRules)
             {

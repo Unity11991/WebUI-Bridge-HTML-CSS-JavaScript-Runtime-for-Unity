@@ -4,6 +4,7 @@ using Jint;
 using Jint.Native;
 using WebUIBridge.Runtime.DOM;
 using WebUIBridge.Runtime.Events;
+using WebUIBridge.Runtime.WebAPIs;
 
 namespace WebUIBridge.Runtime.JavaScript
 {
@@ -94,85 +95,85 @@ namespace WebUIBridge.Runtime.JavaScript
 
         public string fontSize
         {
-            get => _element.InlineStyles.TryGetValue("font-size", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("font-size");
             set => SetStyle("font-size", value);
         }
 
         public string filter
         {
-            get => _element.InlineStyles.TryGetValue("filter", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("filter");
             set => SetStyle("filter", value);
         }
 
         public string transform
         {
-            get => _element.InlineStyles.TryGetValue("transform", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("transform");
             set => SetStyle("transform", value);
         }
 
         public string textShadow
         {
-            get => _element.InlineStyles.TryGetValue("text-shadow", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("text-shadow");
             set => SetStyle("text-shadow", value);
         }
 
         public string position
         {
-            get => _element.InlineStyles.TryGetValue("position", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("position");
             set => SetStyle("position", value);
         }
 
         public string left
         {
-            get => _element.InlineStyles.TryGetValue("left", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("left");
             set => SetStyle("left", value);
         }
 
         public string top
         {
-            get => _element.InlineStyles.TryGetValue("top", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("top");
             set => SetStyle("top", value);
         }
 
         public string width
         {
-            get => _element.InlineStyles.TryGetValue("width", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("width");
             set => SetStyle("width", value);
         }
 
         public string height
         {
-            get => _element.InlineStyles.TryGetValue("height", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("height");
             set => SetStyle("height", value);
         }
 
         public string borderRadius
         {
-            get => _element.InlineStyles.TryGetValue("border-radius", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("border-radius");
             set => SetStyle("border-radius", value);
         }
 
         public string backgroundColor
         {
-            get => _element.InlineStyles.TryGetValue("background-color", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("background-color");
             set => SetStyle("background-color", value);
         }
 
         public string opacity
         {
-            get => _element.InlineStyles.TryGetValue("opacity", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("opacity");
             set => SetStyle("opacity", value);
         }
 
         public string display
         {
-            get => _element.InlineStyles.TryGetValue("display", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("display");
             set => SetStyle("display", value);
         }
 
         public string color
         {
-            get => _element.InlineStyles.TryGetValue("color", out var v) ? v : "";
+            get => _element.InlineStyles.GetPropertyValue("color");
             set => SetStyle("color", value);
         }
 
@@ -386,6 +387,12 @@ namespace WebUIBridge.Runtime.JavaScript
             if (childProxy != null && childProxy.Element != null)
             {
                 Element.AppendChild(childProxy.Element);
+                if (Element.BoundVisualElement is UnityEngine.UIElements.VisualElement parentVE &&
+                    childProxy.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement childVE)
+                {
+                    childVE.RemoveFromHierarchy();
+                    parentVE.Add(childVE);
+                }
             }
         }
 
@@ -394,6 +401,10 @@ namespace WebUIBridge.Runtime.JavaScript
             if (childProxy != null && childProxy.Element != null)
             {
                 Element.RemoveChild(childProxy.Element);
+                if (childProxy.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement childVE)
+                {
+                    childVE.RemoveFromHierarchy();
+                }
             }
         }
 
@@ -402,6 +413,21 @@ namespace WebUIBridge.Runtime.JavaScript
             if (newProxy != null && newProxy.Element != null)
             {
                 Element.InsertBefore(newProxy.Element, refProxy?.Element);
+                if (Element.BoundVisualElement is UnityEngine.UIElements.VisualElement parentVE &&
+                    newProxy.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement newVE)
+                {
+                    newVE.RemoveFromHierarchy();
+                    if (refProxy?.Element?.BoundVisualElement is UnityEngine.UIElements.VisualElement refVE)
+                    {
+                        int index = parentVE.IndexOf(refVE);
+                        if (index >= 0) parentVE.Insert(index, newVE);
+                        else parentVE.Add(newVE);
+                    }
+                    else
+                    {
+                        parentVE.Add(newVE);
+                    }
+                }
             }
         }
 
@@ -410,6 +436,15 @@ namespace WebUIBridge.Runtime.JavaScript
             if (newProxy != null && oldProxy != null && newProxy.Element != null && oldProxy.Element != null)
             {
                 Element.ReplaceChild(newProxy.Element, oldProxy.Element);
+                if (Element.BoundVisualElement is UnityEngine.UIElements.VisualElement parentVE &&
+                    newProxy.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement newVE &&
+                    oldProxy.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement oldVE)
+                {
+                    int index = parentVE.IndexOf(oldVE);
+                    oldVE.RemoveFromHierarchy();
+                    if (index >= 0) parentVE.Insert(index, newVE);
+                    else parentVE.Add(newVE);
+                }
             }
         }
 
@@ -431,6 +466,7 @@ namespace WebUIBridge.Runtime.JavaScript
                             ["pageY"] = evt.clientY,
                             ["bubbles"] = evt.Bubbles,
                             ["cancelable"] = evt.Cancelable,
+                            ["dataTransfer"] = (object?)evt.DataTransfer ?? new WebAPIs.DataTransferJSProxy(),
                             ["preventDefault"] = new Action(evt.PreventDefault),
                             ["stopPropagation"] = new Action(evt.StopPropagation)
                         };
@@ -445,6 +481,81 @@ namespace WebUIBridge.Runtime.JavaScript
                 }));
             }
         }
+
+        public Canvas2DContextJSProxy? getContext(string contextType)
+        {
+            if (string.Equals(contextType, "2d", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Element.CanvasContext == null)
+                {
+                    int cW = 300, cH = 150;
+                    if (int.TryParse(Element.GetAttribute("width"), out int parsedW)) cW = parsedW;
+                    if (int.TryParse(Element.GetAttribute("height"), out int parsedH)) cH = parsedH;
+                    Element.CanvasContext = new WebUIBridge.Runtime.Canvas.Canvas2DContext(cW, cH);
+                }
+                return new Canvas2DContextJSProxy(Element.CanvasContext);
+            }
+            return null;
+        }
+    }
+
+    public class Canvas2DContextJSProxy
+    {
+        private readonly WebUIBridge.Runtime.Canvas.Canvas2DContext _ctx;
+
+        public Canvas2DContextJSProxy(WebUIBridge.Runtime.Canvas.Canvas2DContext ctx)
+        {
+            _ctx = ctx;
+        }
+
+        public string fillStyle
+        {
+            get => "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.FillColor);
+            set => _ctx.SetFillStyle(value);
+        }
+
+        public string strokeStyle
+        {
+            get => "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.StrokeColor);
+            set => _ctx.SetStrokeStyle(value);
+        }
+
+        public float lineWidth
+        {
+            get => _ctx.LineWidth;
+            set => _ctx.LineWidth = value;
+        }
+
+        public string font
+        {
+            get => _ctx.Font;
+            set => _ctx.Font = value;
+        }
+
+        public string textAlign
+        {
+            get => _ctx.TextAlign;
+            set => _ctx.TextAlign = value;
+        }
+
+        public string textBaseline
+        {
+            get => _ctx.TextBaseline;
+            set => _ctx.TextBaseline = value;
+        }
+
+        public void fillRect(float x, float y, float w, float h) => _ctx.FillRect(x, y, w, h);
+        public void strokeRect(float x, float y, float w, float h) => _ctx.StrokeRect(x, y, w, h);
+        public void clearRect(float x, float y, float w, float h) => _ctx.ClearRect(x, y, w, h);
+
+        public void beginPath() => _ctx.BeginPath();
+        public void closePath() => _ctx.ClosePath();
+        public void moveTo(float x, float y) => _ctx.MoveTo(x, y);
+        public void lineTo(float x, float y) => _ctx.LineTo(x, y);
+        public void rect(float x, float y, float w, float h) => _ctx.Rect(x, y, w, h);
+        public void arc(float x, float y, float r, float sAngle, float eAngle, bool counterclockwise = false) => _ctx.Arc(x, y, r, sAngle, eAngle, counterclockwise);
+        public void fill() => _ctx.Fill();
+        public void stroke() => _ctx.Stroke();
     }
 
     public class DOMClassListJSProxy
@@ -528,10 +639,35 @@ namespace WebUIBridge.Runtime.JavaScript
                 }));
             }
 
+            // Bind Web Storage (localStorage & sessionStorage)
+            var localStorageProxy = new WebStorageJSProxy(isLocal: true);
+            var sessionStorageProxy = new WebStorageJSProxy(isLocal: false);
+            _engine.SetValue("localStorage", localStorageProxy);
+            _engine.SetValue("sessionStorage", sessionStorageProxy);
+
+            // Bind Geolocation (navigator.geolocation)
+            var geoProxy = new GeolocationJSProxy(_engine);
+            _engine.Execute("if (typeof navigator === 'undefined') { navigator = {}; }");
+            _engine.SetValue("__geoProxy", geoProxy);
+            _engine.Execute("navigator.geolocation = __geoProxy;");
+
+            // Bind Server-Sent Events (EventSource)
+            _engine.SetValue("__createEventSource", new Func<string, EventSourceJSProxy>(url => new EventSourceJSProxy(_engine, url)));
+            _engine.Execute("window.EventSource = function(url) { return __createEventSource(url); };");
+
+            // Bind Web Workers (Worker)
+            _engine.SetValue("__createWorker", new Func<string, WorkerJSProxy>(scriptUrl => new WorkerJSProxy(_engine, scriptUrl)));
+            _engine.Execute("window.Worker = function(url) { return __createWorker(url); };");
+
             var allElements = _document.QuerySelectorAll("*");
             foreach (var el in allElements)
             {
                 WrapElement(el);
+            }
+
+            if (_document.Body != null && _document.Body.BoundVisualElement is UnityEngine.UIElements.VisualElement bodyVE && bodyVE.panel != null)
+            {
+                WebUIDragAndDropEngine.AttachDragAndDrop(bodyVE.panel.visualTree, _document.Body, _eventSystem);
             }
 
             // Execute all <script> block contents and external <script src="..."> in Document
@@ -620,7 +756,10 @@ namespace WebUIBridge.Runtime.JavaScript
         {
             if (elem == null || _eventSystem == null) return;
 
-            string[] events = new[] { "click", "change", "input", "submit", "mouseenter", "mouseleave" };
+            string[] events = new[] {
+                "click", "change", "input", "submit", "mouseenter", "mouseleave",
+                "dragstart", "drag", "dragenter", "dragover", "dragleave", "drop", "dragend"
+            };
             foreach (var evtName in events)
             {
                 string attrName = "on" + evtName;
@@ -633,7 +772,28 @@ namespace WebUIBridge.Runtime.JavaScript
                         {
                             try
                             {
-                                _engine.Execute(script);
+                                var proxy = WrapElement(elem);
+                                var eventObj = new Dictionary<string, object>
+                                {
+                                    ["type"] = evt.Type ?? "",
+                                    ["target"] = proxy,
+                                    ["clientX"] = evt.clientX,
+                                    ["clientY"] = evt.clientY,
+                                    ["pageX"] = evt.clientX,
+                                    ["pageY"] = evt.clientY,
+                                    ["bubbles"] = evt.Bubbles,
+                                    ["cancelable"] = evt.Cancelable,
+                                    ["dataTransfer"] = (object?)evt.DataTransfer ?? new WebAPIs.DataTransferJSProxy(),
+                                    ["preventDefault"] = new Action(evt.PreventDefault),
+                                    ["stopPropagation"] = new Action(evt.StopPropagation)
+                                };
+
+                                JsValue jsEvt = JsValue.FromObject(_engine, eventObj);
+                                _engine.SetValue("window.event", jsEvt);
+                                _engine.SetValue("event", jsEvt);
+
+                                var fn = _engine.Evaluate($"(function(event) {{ {script} }})");
+                                _engine.Call(fn, JsValue.FromObject(_engine, proxy), new[] { jsEvt });
                             }
                             catch (Exception ex)
                             {

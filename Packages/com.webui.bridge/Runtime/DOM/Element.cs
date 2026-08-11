@@ -1,46 +1,78 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using WebUIBridge.Runtime.Style;
 
 namespace WebUIBridge.Runtime.DOM
 {
     public class Element : Node
     {
+        private readonly Dictionary<string, string> _attributes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         public string TagName { get; }
-        public Element? ParentElement => ParentNode as Element;
-        public Dictionary<string, string> Attributes { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, string> InlineStyles { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public string Id { get; set; } = string.Empty;
         public ClassList ClassList { get; }
 
-        // Pseudo-Class State Flags
+        public CSSStyleDeclaration InlineStyles { get; } = new CSSStyleDeclaration();
+        public CSSStyleDeclaration ComputedStyle { get; set; } = new CSSStyleDeclaration();
+
         public bool IsHovered { get; internal set; }
         public bool IsActive { get; internal set; }
         public bool IsFocused { get; internal set; }
-        public bool IsDisabled { get; internal set; }
-
-        // Incremental Dirty Tracking Flags
-        public bool DomDirty { get; internal set; } = true;
         public bool StyleDirty { get; internal set; } = true;
         public bool LayoutDirty { get; internal set; } = true;
         public bool RenderDirty { get; internal set; } = true;
 
         public object? BoundVisualElement { get; internal set; }
+        public WebUIBridge.Runtime.Canvas.Canvas2DContext? CanvasContext { get; set; }
+
+        public Element? ParentElement => ParentNode as Element;
 
         public void UpdateBoundVisualElementText(string newText)
         {
-            if (BoundVisualElement is UnityEngine.UIElements.Label label) label.text = newText;
-            else if (BoundVisualElement is UnityEngine.UIElements.Button btn) btn.text = newText;
-            else if (BoundVisualElement is UnityEngine.UIElements.TextField textField) textField.value = newText;
-            else if (BoundVisualElement is UnityEngine.UIElements.DropdownField dropdown) dropdown.value = newText;
-            else if (BoundVisualElement is UnityEngine.UIElements.Slider slider && float.TryParse(newText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sVal)) slider.value = sVal;
-            else if (BoundVisualElement is UnityEngine.UIElements.TextElement te) te.text = newText;
+            string txt = newText ?? "";
+            if (BoundVisualElement is UnityEngine.UIElements.Label label) label.text = txt;
+            else if (BoundVisualElement is UnityEngine.UIElements.Button btn) btn.text = txt;
+            else if (BoundVisualElement is UnityEngine.UIElements.TextField textField) textField.value = txt;
+            else if (BoundVisualElement is UnityEngine.UIElements.DropdownField dropdown) dropdown.value = txt;
+            else if (BoundVisualElement is UnityEngine.UIElements.Slider slider && float.TryParse(txt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sVal)) slider.value = sVal;
+            else if (BoundVisualElement is UnityEngine.UIElements.TextElement te) te.text = txt;
             else if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
             {
+                bool found = false;
                 foreach (var child in ve.Children())
                 {
-                    if (child is UnityEngine.UIElements.Label childLabel) childLabel.text = newText;
+                    if (child is UnityEngine.UIElements.Label childLabel)
+                    {
+                        childLabel.text = txt;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found)
+                {
+                    var newLbl = new UnityEngine.UIElements.Label(txt);
+                    ve.Add(newLbl);
                 }
             }
+        }
+
+        public void UpdateBoundVisualElementClassList()
+        {
+            if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+            {
+                ve.ClearClassList();
+                foreach (var cls in ClassList)
+                {
+                    ve.AddToClassList(cls);
+                }
+            }
+        }
+
+        internal void SetAttributeInternal(string name, string value)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            _attributes[name.Trim()] = value ?? string.Empty;
         }
 
         public Element(string tagName)
@@ -54,160 +86,117 @@ namespace WebUIBridge.Runtime.DOM
         public void MarkStyleDirty()
         {
             StyleDirty = true;
-            LayoutDirty = true;
             RenderDirty = true;
         }
 
-        public void ClearDirtyFlags()
+        public void MarkLayoutDirty()
         {
-            DomDirty = false;
-            StyleDirty = false;
-            LayoutDirty = false;
-            RenderDirty = false;
+            LayoutDirty = true;
+            StyleDirty = true;
+            RenderDirty = true;
         }
 
-        public string Id
+        public string GetAttribute(string name)
         {
-            get => GetAttribute("id") ?? string.Empty;
-            set => SetAttribute("id", value ?? string.Empty);
-        }
-
-        public string ClassName
-        {
-            get => GetAttribute("class") ?? string.Empty;
-            set
-            {
-                SetAttribute("class", value ?? string.Empty);
-                ClassList.SetFromClassName(value ?? string.Empty);
-            }
-        }
-
-        public string? GetAttribute(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return null;
-            return Attributes.TryGetValue(name, out string? val) ? val : null;
+            if (string.IsNullOrEmpty(name)) return string.Empty;
+            if (_attributes.TryGetValue(name, out var val)) return val;
+            if (_attributes.TryGetValue(name.ToLowerInvariant(), out val)) return val;
+            return string.Empty;
         }
 
         public void SetAttribute(string name, string value)
         {
             if (string.IsNullOrEmpty(name)) return;
-            string key = name.ToLowerInvariant();
+            string key = name.Trim();
             string val = value ?? string.Empty;
-            Attributes[key] = val;
+            _attributes[key] = val;
 
-            if (key == "class")
+            if (key.Equals("id", StringComparison.OrdinalIgnoreCase))
+            {
+                Id = val;
+            }
+            else if (key.Equals("class", StringComparison.OrdinalIgnoreCase))
             {
                 ClassList.SetFromClassName(val);
-                UpdateBoundVisualElementClassList();
             }
-            else if (key == "style")
+            else if (key.Equals("style", StringComparison.OrdinalIgnoreCase))
             {
-                ParseInlineStyle(val);
+                InlineStyles.CssText = val;
+                MarkStyleDirty();
             }
-            else if (key == "disabled" && BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
-            {
-                bool isDisabled = !val.Equals("false", StringComparison.OrdinalIgnoreCase);
-                ve.SetEnabled(!isDisabled);
-                ve.style.opacity = isDisabled ? 0.5f : 1.0f;
-            }
-        }
 
-        public void UpdateBoundVisualElementClassList()
-        {
-            if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
-            {
-                ve.ClearClassList();
-                string classStr = ClassList.ToString();
-                if (!string.IsNullOrWhiteSpace(classStr))
-                {
-                    foreach (var cls in classStr.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        ve.AddToClassList(cls);
-                    }
-                }
-                if (ClassList.Contains("closed"))
-                {
-                    ve.style.display = UnityEngine.UIElements.DisplayStyle.None;
-                }
-                else
-                {
-                    ve.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
-                }
-            }
-        }
-
-        internal void SetAttributeInternal(string name, string value)
-        {
-            if (string.IsNullOrEmpty(name)) return;
-            Attributes[name.ToLowerInvariant()] = value ?? string.Empty;
+            MarkLayoutDirty();
         }
 
         public bool HasAttribute(string name)
         {
             if (string.IsNullOrEmpty(name)) return false;
-            return Attributes.ContainsKey(name);
+            return _attributes.ContainsKey(name) || _attributes.ContainsKey(name.ToLowerInvariant());
         }
 
         public void RemoveAttribute(string name)
         {
             if (string.IsNullOrEmpty(name)) return;
-            string key = name.ToLowerInvariant();
-            Attributes.Remove(key);
-            if (key == "class")
-            {
-                ClassList.SetFromClassName(string.Empty);
-            }
-            else if (key == "disabled" && BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
-            {
-                ve.SetEnabled(true);
-                ve.style.opacity = 1.0f;
-            }
+            _attributes.Remove(name);
+            _attributes.Remove(name.ToLowerInvariant());
+
+            if (name.Equals("id", StringComparison.OrdinalIgnoreCase)) Id = string.Empty;
+            else if (name.Equals("class", StringComparison.OrdinalIgnoreCase)) ClassList.Clear();
+            else if (name.Equals("style", StringComparison.OrdinalIgnoreCase)) InlineStyles.Clear();
+
+            MarkLayoutDirty();
         }
 
-        private void ParseInlineStyle(string styleAttr)
-        {
-            InlineStyles.Clear();
-            if (string.IsNullOrWhiteSpace(styleAttr)) return;
-
-            string[] declarations = styleAttr.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var decl in declarations)
-            {
-                int colonIndex = decl.IndexOf(':');
-                if (colonIndex > 0)
-                {
-                    string prop = decl.Substring(0, colonIndex).Trim().ToLowerInvariant();
-                    string val = decl.Substring(colonIndex + 1).Trim();
-                    InlineStyles[prop] = val;
-                }
-            }
-        }
+        public IReadOnlyDictionary<string, string> Attributes => _attributes;
 
         public void SetStyle(string name, string value)
         {
-            if (string.IsNullOrEmpty(name)) return;
-            string key = name.ToLowerInvariant();
-            string val = value ?? string.Empty;
-            InlineStyles[key] = val;
+            InlineStyles.SetProperty(name, value);
             MarkStyleDirty();
+        }
 
-            if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+        public Element? GetElementById(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            return FindElementById(this, id.Trim());
+        }
+
+        private static Element? FindElementById(Node node, string targetId)
+        {
+            foreach (var child in node.ChildNodes)
             {
-                if (key == "display")
+                if (child is Element elem)
                 {
-                    if (val == "none") ve.style.display = UnityEngine.UIElements.DisplayStyle.None;
-                    else ve.style.display = UnityEngine.UIElements.DisplayStyle.Flex;
+                    if (string.Equals(elem.Id, targetId, StringComparison.OrdinalIgnoreCase)) return elem;
+                    var found = FindElementById(elem, targetId);
+                    if (found != null) return found;
                 }
-                else if (key == "background-color" && WebUIBridge.Runtime.Layout.WebUILayoutEngine.ParseColor(val, out UnityEngine.Color bg))
+            }
+            return null;
+        }
+
+        public List<Element> GetElementsByTagName(string tagName)
+        {
+            var list = new List<Element>();
+            if (string.IsNullOrEmpty(tagName)) return list;
+            CollectElementsByTagName(this, tagName.Trim(), list);
+            return list;
+        }
+
+        private static void CollectElementsByTagName(Node parentNode, string tagName, List<Element> result)
+        {
+            string targetTag = tagName.ToUpperInvariant();
+            bool matchAll = targetTag == "*";
+
+            foreach (var child in parentNode.ChildNodes)
+            {
+                if (child is Element elem)
                 {
-                    ve.style.backgroundColor = bg;
-                }
-                else if (key == "opacity" && float.TryParse(val, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float op))
-                {
-                    ve.style.opacity = op;
-                }
-                else if (key == "color" && WebUIBridge.Runtime.Layout.WebUILayoutEngine.ParseColor(val, out UnityEngine.Color fg))
-                {
-                    ve.style.color = fg;
+                    if (matchAll || string.Equals(elem.TagName, targetTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        result.Add(elem);
+                    }
+                    CollectElementsByTagName(elem, tagName, result);
                 }
             }
         }
@@ -215,7 +204,7 @@ namespace WebUIBridge.Runtime.DOM
         public List<Element> GetElementsByClassName(string className)
         {
             var list = new List<Element>();
-            if (string.IsNullOrWhiteSpace(className)) return list;
+            if (string.IsNullOrEmpty(className)) return list;
             CollectElementsByClassName(this, className.Trim(), list);
             return list;
         }
@@ -264,6 +253,7 @@ namespace WebUIBridge.Runtime.DOM
                     var textNode = new TextNode(value) { OwnerDocument = this.OwnerDocument };
                     AppendChild(textNode);
                 }
+                UpdateBoundVisualElementText(value);
             }
         }
 
