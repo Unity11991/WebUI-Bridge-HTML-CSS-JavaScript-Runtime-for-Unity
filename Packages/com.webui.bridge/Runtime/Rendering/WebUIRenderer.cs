@@ -149,6 +149,15 @@ namespace WebUIBridge.Runtime.Rendering
                     var aLabel = new Label(GetFormattedTextContent(elem));
                     aLabel.style.fontSize = 14;
                     aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
+                    aLabel.style.textDecoration = TextDecoration.Underline;
+                    string aHref = elem.GetAttribute("href") ?? "";
+                    if (!string.IsNullOrEmpty(aHref))
+                    {
+                        aLabel.RegisterCallback<ClickEvent>(evt =>
+                        {
+                            HandleLinkClick(aHref, elem.GetAttribute("target"));
+                        });
+                    }
                     ve = aLabel;
                     break;
 
@@ -394,8 +403,13 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "img":
+                    var imgContainer = new VisualElement();
                     var img = new Image();
+                    imgContainer.Add(img);
+
                     string src = elem.GetAttribute("src");
+                    string altText = elem.GetAttribute("alt") ?? "";
+
                     if (!string.IsNullOrEmpty(src))
                     {
                         if (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -407,6 +421,11 @@ namespace WebUIBridge.Runtime.Rendering
                                     img.image = tex;
                                     img.MarkDirtyRepaint();
                                 }
+                                else if (!string.IsNullOrEmpty(altText))
+                                {
+                                    imgContainer.Clear();
+                                    imgContainer.Add(new Label($"[{altText}]"));
+                                }
                             });
                         }
                         else if (assetLoader != null)
@@ -415,11 +434,84 @@ namespace WebUIBridge.Runtime.Rendering
                             {
                                 Texture2D? tex = assetLoader.LoadTexture(src);
                                 if (tex != null) img.image = tex;
+                                else if (!string.IsNullOrEmpty(altText))
+                                {
+                                    imgContainer.Clear();
+                                    imgContainer.Add(new Label($"[{altText}]"));
+                                }
                             }
-                            catch { }
+                            catch
+                            {
+                                if (!string.IsNullOrEmpty(altText))
+                                {
+                                    imgContainer.Clear();
+                                    imgContainer.Add(new Label($"[{altText}]"));
+                                }
+                            }
                         }
                     }
-                    ve = img;
+                    else if (!string.IsNullOrEmpty(altText))
+                    {
+                        imgContainer.Clear();
+                        imgContainer.Add(new Label($"[{altText}]"));
+                    }
+
+                    if (elem.ParentNode is Element parentImgLink && parentImgLink.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string linkHref = parentImgLink.GetAttribute("href") ?? "";
+                        if (!string.IsNullOrEmpty(linkHref))
+                        {
+                            imgContainer.RegisterCallback<ClickEvent>(evt =>
+                            {
+                                HandleLinkClick(linkHref, parentImgLink.GetAttribute("target"));
+                            });
+                        }
+                    }
+
+                    ve = imgContainer;
+                    break;
+
+                case "picture":
+                    var picContainer = new VisualElement();
+                    string selectedSrc = "";
+                    foreach (var child in elem.ChildNodes)
+                    {
+                        if (child is Element srcElem && srcElem.TagName.Equals("source", StringComparison.OrdinalIgnoreCase))
+                        {
+                            selectedSrc = srcElem.GetAttribute("srcset") ?? srcElem.GetAttribute("src") ?? "";
+                            if (!string.IsNullOrEmpty(selectedSrc)) break;
+                        }
+                        else if (child is Element imgChild && imgChild.TagName.Equals("img", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (string.IsNullOrEmpty(selectedSrc)) selectedSrc = imgChild.GetAttribute("src") ?? "";
+                        }
+                    }
+
+                    var picImg = new Image();
+                    if (!string.IsNullOrEmpty(selectedSrc) && assetLoader != null)
+                    {
+                        try { picImg.image = assetLoader.LoadTexture(selectedSrc); } catch { }
+                    }
+                    picContainer.Add(picImg);
+                    ve = picContainer;
+                    break;
+
+                case "map":
+                    var mapBox = new VisualElement();
+                    ve = mapBox;
+                    break;
+
+                case "area":
+                    var areaBox = new VisualElement();
+                    string areaHref = elem.GetAttribute("href") ?? "";
+                    if (!string.IsNullOrEmpty(areaHref))
+                    {
+                        areaBox.RegisterCallback<ClickEvent>(evt =>
+                        {
+                            HandleLinkClick(areaHref, elem.GetAttribute("target"));
+                        });
+                    }
+                    ve = areaBox;
                     break;
 
                 case "svg":
@@ -950,6 +1042,36 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 UnityEngine.Debug.LogWarning($"[WebUI Image Download Error] {ex.Message} for URL: {url}");
                 callback(null);
+            }
+        }
+
+        private static void HandleLinkClick(string href, string? target)
+        {
+            if (string.IsNullOrWhiteSpace(href)) return;
+
+            if (href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+            {
+                UnityEngine.Application.OpenURL(href);
+            }
+            else if (href.StartsWith("#"))
+            {
+                string bookmarkId = href.Substring(1);
+                if (_nodeToVeMap != null)
+                {
+                    foreach (var kvp in _nodeToVeMap)
+                    {
+                        if (kvp.Key is Element targetElem && targetElem.Id == bookmarkId)
+                        {
+                            kvp.Value.Focus();
+                            kvp.Value.BringToFront();
+                            break;
+                        }
+                    }
+                }
+            }
+            else if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                UnityEngine.Application.OpenURL(href);
             }
         }
 

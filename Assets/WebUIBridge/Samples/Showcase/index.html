@@ -2,72 +2,81 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>WebUI Bridge Showcase</title>
+    <title>WebUI Bridge Showcase - CSS &amp; HTML Links &amp; Images</title>
+    <!-- External CSS link -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Internal CSS style element -->
+    <style>
+        .custom-card {
+            background-color: #1e293b;
+            border: 2px solid #3b82f6;
+            padding: 16px;
+            margin: 12px 0;
+            border-radius: 8px;
+        }
+        .bookmark-target {
+            color: #38bdf8;
+            font-size: 20px;
+            font-weight: bold;
+        }
+    </style>
 </head>
 <body style="padding: 20px; background-color: #0f172a; color: #ffffff;">
 
-    <!-- Write your comments here -->
-    <!-- HTML comments are not displayed in the browser/UI, but help document your HTML code -->
-    <h1>Formatting, Quotation &amp; Citation Showcase</h1>
+    <h1>WebUI Bridge Comprehensive Feature Showcase</h1>
 
-    <!-- Formatting Elements -->
-    <b>This text is bold</b><br>
-    <strong>This text is important!</strong><br>
-    <i>This text is italic</i><br>
-    <em>This text is emphasized</em><br>
-    <small>This is some smaller text.</small>
-    <p>Do not forget to buy <mark>milk</mark> today.</p>
-    <p>My favorite color is <del>blue</del> <ins>red</ins>.</p>
-    <p>This is <sub>subscripted</sub> text.</p>
-    <p>This is <sup>superscripted</sup> text.</p>
+    <!-- Navigation & Bookmarks -->
+    <div class="custom-card">
+        <h2>Page Navigation &amp; Bookmarks</h2>
+        <p><a href="#colors-section">Jump to Colors Section</a> | <a href="#images-section">Jump to Images &amp; Maps Section</a></p>
+        <p><a href="mailto:support@webuibridge.com">Send us an Email (mailto: link)</a></p>
+        <p><a href="https://github.com/Unity11991/WebUI-Bridge-HTML-CSS-JavaScript-Runtime-for-Unity" target="_blank">Visit GitHub Repository (External Link)</a></p>
+    </div>
+
+    <!-- Image as a Link -->
+    <div class="custom-card">
+        <h3>Image as a Link</h3>
+        <a href="https://github.com/Unity11991/WebUI-Bridge-HTML-CSS-JavaScript-Runtime-for-Unity">
+            <img src="https://raw.githubusercontent.com/Unity11991/WebUI-Bridge-HTML-CSS-JavaScript-Runtime-for-Unity/main/icon.png" alt="WebUI Bridge Logo" width="120" height="120" style="border: 2px solid #38bdf8; border-radius: 8px;">
+        </a>
+    </div>
+
+    <!-- Picture Element -->
+    <div class="custom-card">
+        <h3>HTML &lt;picture&gt; Element</h3>
+        <picture>
+            <source media="(max-width: 600px)" srcset="https://via.placeholder.com/300x100/38bdf8/ffffff?text=Mobile+Source">
+            <img src="https://via.placeholder.com/600x150/818cf8/ffffff?text=Default+Picture+Image" alt="Responsive Picture" width="300" height="80">
+        </picture>
+    </div>
+
+    <!-- Image Map & Area -->
+    <div class="custom-card">
+        <h3>HTML Image Map (&lt;map&gt; and &lt;area&gt;)</h3>
+        <img src="https://via.placeholder.com/400x120/0284c7/ffffff?text=Clickable+Image+Map" alt="Image Map Demo" usemap="#workmap" width="400" height="120">
+        <map name="workmap">
+            <area shape="rect" coords="0,0,200,120" href="#colors-section" alt="Left Half -> Colors">
+            <area shape="rect" coords="200,0,400,120" href="#images-section" alt="Right Half -> Images">
+        </map>
+    </div>
 
     <hr style="margin-top: 16px; margin-bottom: 16px;">
 
-    <!-- Quotation and Citation Elements -->
-    <h2>Quotation &amp; Citation Elements</h2>
-    
-    <p>The <abbr title="World Health Organization">WHO</abbr> was founded in 1948.</p>
-    
-    <p>WWF's goal is to: <q>Build a future where humans live in harmony with nature.</q></p>
-    
-    <blockquote>
-        For 50 years, WWF has been protecting the future of nature. The world's leading conservation organization.
-    </blockquote>
+    <!-- Bookmark Targets -->
+    <div id="colors-section" class="custom-card">
+        <h2 class="bookmark-target">Colors &amp; Formatting Bookmark Section</h2>
+        <p style="color: #f43f5e; font-size: 16px; font-family: sans-serif;">Inline styled text: Color #f43f5e with font-size 16px.</p>
+        <p style="background-color: #ff5733; color: #ffffff; padding: 8px; margin: 4px 0;">HEX Color: #ff5733</p>
+        <p style="background-color: rgb(34, 197, 94); color: #ffffff; padding: 8px; margin: 4px 0;">RGB Color: rgb(34, 197, 94)</p>
+        <p style="background-color: hsl(280, 100%, 70%); color: #000000; padding: 8px; margin: 4px 0;">HSL Color: hsl(280, 100%, 70%)</p>
+    </div>
 
-    <p><cite>The Scream</cite> by Edvard Munch. Painted in 1893.</p>
-
-    <p><bdo dir="rtl">This text will be written from right to left</bdo></p>
-
-    <address>
-        Written by John Doe.<br>
-        Visit us at: Example.com<br>
-        Box 564, Disneyland, USA
-    </address>
-
-    <hr style="margin-top: 16px; margin-bottom: 16px;">
-
-    <!-- HTML Colors Section -->
-    <h2>HTML Colors (HEX, RGB, HSL)</h2>
-
-    <p style="background-color: #ff5733; color: #ffffff; padding: 10px; border-radius: 6px;">
-        HEX Color: <code>#ff5733</code> (Tomato Red)
-    </p>
-
-    <p style="background-color: rgb(34, 197, 94); color: #ffffff; padding: 10px; border-radius: 6px;">
-        RGB Color: <code>rgb(34, 197, 94)</code> (Emerald Green)
-    </p>
-
-    <p style="background-color: rgba(59, 130, 246, 0.7); color: #ffffff; padding: 10px; border-radius: 6px;">
-        RGBA Color: <code>rgba(59, 130, 246, 0.7)</code> (Translucent Royal Blue)
-    </p>
-
-    <p style="background-color: hsl(280, 100%, 70%); color: #000000; padding: 10px; border-radius: 6px;">
-        HSL Color: <code>hsl(280, 100%, 70%)</code> (Vibrant Purple)
-    </p>
-
-    <p style="background-color: hsla(9, 100%, 64%, 0.8); color: #ffffff; padding: 10px; border-radius: 6px;">
-        HSLA Color: <code>hsla(9, 100%, 64%, 0.8)</code> (Coral Red)
-    </p>
+    <div id="images-section" class="custom-card">
+        <h2 class="bookmark-target">Images &amp; Backgrounds Bookmark Section</h2>
+        <p>Image with alt fallback if not found:</p>
+        <img src="invalid_image_url.png" alt="Fallback Alternate Text for Missing Image" width="250" height="40">
+    </div>
 
 </body>
 </html>
