@@ -99,7 +99,7 @@ namespace WebUIBridge.Runtime.Style
             {
                 using (var www = UnityEngine.Networking.UnityWebRequest.Get(url))
                 {
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
                     var op = www.SendWebRequest();
                     while (!op.isDone) await System.Threading.Tasks.Task.Yield();
 
