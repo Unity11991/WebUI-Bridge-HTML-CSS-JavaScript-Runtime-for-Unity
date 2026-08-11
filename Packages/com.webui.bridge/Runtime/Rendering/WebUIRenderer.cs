@@ -159,10 +159,12 @@ namespace WebUIBridge.Runtime.Rendering
 
                 case "i":
                 case "em":
-                    if (elem.HasAttribute("name"))
+                    string vIconName = elem.GetAttribute("name") ?? elem.GetAttribute("data-icon") ?? "";
+                    if (!string.IsNullOrEmpty(vIconName))
                     {
-                        string iconName = elem.GetAttribute("name");
-                        ve = VectorIconRasterizer.CreateIconElement(iconName);
+                        var iIconImg = new Image();
+                        iIconImg.image = GenerateOpenSourceIconTexture(vIconName, Color.white);
+                        ve = iIconImg;
                     }
                     else
                     {
@@ -178,7 +180,10 @@ namespace WebUIBridge.Runtime.Rendering
                     markLabel.style.color = new Color(0.07f, 0.09f, 0.15f);
                     markLabel.style.paddingLeft = 4;
                     markLabel.style.paddingRight = 4;
-                    markLabel.style.borderRadius = 4;
+                    markLabel.style.borderTopLeftRadius = 4;
+                    markLabel.style.borderTopRightRadius = 4;
+                    markLabel.style.borderBottomLeftRadius = 4;
+                    markLabel.style.borderBottomRightRadius = 4;
                     ve = markLabel;
                     break;
 
@@ -349,7 +354,6 @@ namespace WebUIBridge.Runtime.Rendering
 
                 case "svg":
                 case "path":
-                case "i":
                 case "icon":
                     var iconImg = new Image();
                     string pathData = elem.GetAttribute("d") ?? "";
