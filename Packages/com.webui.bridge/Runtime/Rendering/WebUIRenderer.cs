@@ -247,6 +247,22 @@ namespace WebUIBridge.Runtime.Rendering
                     ve = img;
                     break;
 
+                case "svg":
+                case "i":
+                case "icon":
+                    var iconImg = new Image();
+                    string iconName = elem.GetAttribute("name") ?? elem.GetAttribute("data-icon") ?? elem.GetAttribute("class") ?? elem.Id ?? "default";
+                    Color iconColor = Color.white;
+                    if (elem.HasAttribute("data-color"))
+                    {
+                        WebUILayoutEngine.ParseColor(elem.GetAttribute("data-color"), out iconColor);
+                    }
+                    iconImg.image = GenerateOpenSourceIconTexture(iconName, iconColor);
+                    iconImg.style.width = 24;
+                    iconImg.style.height = 24;
+                    ve = iconImg;
+                    break;
+
                 case "hr":
                     var hr = new VisualElement();
                     hr.style.height = 1;
@@ -313,8 +329,133 @@ namespace WebUIBridge.Runtime.Rendering
         {
             value = 0;
             if (string.IsNullOrWhiteSpace(input)) return false;
-            string clean = input.Replace("px", "").Trim();
+            string clean = input.Trim().ToLowerInvariant().Replace("px", "");
             return float.TryParse(clean, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out value);
+        }
+
+        public static Texture2D GenerateOpenSourceIconTexture(string iconName, Color color, int size = 64)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            Color transparent = Color.clear;
+
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                    tex.SetPixel(x, y, transparent);
+
+            string name = (iconName ?? "").ToLowerInvariant();
+
+            if (name.Contains("play"))
+            {
+                for (int y = 14; y <= 50; y++)
+                {
+                    float progress = (float)(y - 14) / 36f;
+                    int rightX = (int)(18 + (progress <= 0.5f ? progress * 52f : (1f - progress) * 52f));
+                    for (int x = 18; x <= rightX; x++)
+                    {
+                        if (x >= 0 && x < size && y >= 0 && y < size)
+                            tex.SetPixel(x, y, color);
+                    }
+                }
+            }
+            else if (name.Contains("setting") || name.Contains("gear"))
+            {
+                int cx = size / 2, cy = size / 2;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = x - cx, dy = y - cy;
+                        float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                        float angle = Mathf.Atan2(dy, dx);
+                        float teeth = Mathf.Sin(angle * 8f);
+                        float outerR = 20f + teeth * 4f;
+                        if (dist >= 9f && dist <= outerR)
+                        {
+                            tex.SetPixel(x, y, color);
+                        }
+                    }
+                }
+            }
+            else if (name.Contains("quit") || name.Contains("exit") || name.Contains("logout"))
+            {
+                int cx = size / 2, cy = size / 2;
+                for (int y = 14; y <= 50; y++)
+                {
+                    for (int x = 14; x <= 50; x++)
+                    {
+                        if ((x >= 14 && x <= 18) || (y >= 14 && y <= 18) || (y >= 46 && y <= 50))
+                        {
+                            if (x <= 36) tex.SetPixel(x, y, color);
+                        }
+                        float dy = y - cy;
+                        if (y >= 28 && y <= 36 && x >= 24 && x <= 44) tex.SetPixel(x, y, color);
+                        if (x >= 38 && Mathf.Abs(dy) <= (50 - x)) tex.SetPixel(x, y, color);
+                    }
+                }
+            }
+            else if (name.Contains("twitter") || name.Contains("x"))
+            {
+                for (int i = 16; i <= 48; i++)
+                {
+                    int x1 = i, y1 = i;
+                    int x2 = i, y2 = 64 - i;
+                    for (int w = -2; w <= 2; w++)
+                    {
+                        if (x1 + w >= 0 && x1 + w < size && y1 >= 0 && y1 < size) tex.SetPixel(x1 + w, y1, color);
+                        if (x2 + w >= 0 && x2 + w < size && y2 >= 0 && y2 < size) tex.SetPixel(x2 + w, y2, color);
+                    }
+                }
+            }
+            else if (name.Contains("insta") || name.Contains("camera"))
+            {
+                int cx = size / 2, cy = size / 2;
+                for (int y = 12; y <= 52; y++)
+                {
+                    for (int x = 12; x <= 52; x++)
+                    {
+                        float dx = x - cx, dy = y - cy;
+                        float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                        if ((x >= 12 && x <= 16) || (x >= 48 && x <= 52) || (y >= 12 && y <= 16) || (y >= 48 && y <= 52))
+                            tex.SetPixel(x, y, color);
+                        if (dist >= 7f && dist <= 11f)
+                            tex.SetPixel(x, y, color);
+                        if (x >= 42 && x <= 46 && y >= 42 && y <= 46)
+                            tex.SetPixel(x, y, color);
+                    }
+                }
+            }
+            else if (name.Contains("discord") || name.Contains("chat"))
+            {
+                int cx = size / 2, cy = size / 2;
+                for (int y = 16; y <= 48; y++)
+                {
+                    for (int x = 12; x <= 52; x++)
+                    {
+                        float dx = x - cx, dy = y - cy;
+                        float dist = Mathf.Sqrt(dx * dx * 0.7f + dy * dy * 1.2f);
+                        if (dist <= 18f)
+                        {
+                            float eye1 = Mathf.Sqrt((x - 24) * (x - 24) + (y - 32) * (y - 32));
+                            float eye2 = Mathf.Sqrt((x - 40) * (x - 40) + (y - 32) * (y - 32));
+                            if (eye1 > 4f && eye2 > 4f)
+                                tex.SetPixel(x, y, color);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                int cx = size / 2, cy = size / 2;
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                        if (Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) <= 14f)
+                            tex.SetPixel(x, y, color);
+            }
+
+            tex.Apply();
+            return tex;
         }
 
         public void Dispose()
