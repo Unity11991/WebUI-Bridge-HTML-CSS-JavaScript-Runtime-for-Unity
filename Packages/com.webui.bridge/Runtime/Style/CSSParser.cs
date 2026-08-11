@@ -137,6 +137,13 @@ namespace WebUIBridge.Runtime.Style
             }
         }
 
+        public static CSSStyleDeclaration ParseInlineStyle(string inlineStyle)
+        {
+            var style = new CSSStyleDeclaration();
+            ParseDeclarations(inlineStyle, style);
+            return style;
+        }
+
         private static void ParseDeclarations(string declarationsText, CSSStyleDeclaration style)
         {
             if (string.IsNullOrWhiteSpace(declarationsText)) return;

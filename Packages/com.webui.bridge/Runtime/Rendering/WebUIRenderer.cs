@@ -781,7 +781,7 @@ namespace WebUIBridge.Runtime.Rendering
         private string GetFormattedTextContent(Element elem)
         {
             if (elem == null) return string.Empty;
-            if (elem.ChildNodes.Count == 0) return WrapRichText(elem.TagName, elem.TextContent);
+            if (elem.ChildNodes.Count == 0) return WrapElementRichText(elem, elem.TextContent, styleEngine);
 
             var sb = new System.Text.StringBuilder();
             foreach (var node in elem.ChildNodes)
@@ -805,11 +805,64 @@ namespace WebUIBridge.Runtime.Rendering
                     else
                     {
                         string inner = GetFormattedTextContent(childElem);
-                        sb.Append(WrapRichText(childTag, inner));
+                        sb.Append(WrapElementRichText(childElem, inner, styleEngine));
                     }
                 }
             }
             return sb.ToString();
+        }
+
+        private string WrapElementRichText(Element elem, string content, IWebUIStyleEngine? styleEngine)
+        {
+            if (string.IsNullOrEmpty(content)) return string.Empty;
+
+            string formatted = WrapRichText(elem.TagName, content);
+
+            Color? textColor = null;
+            bool isBold = false;
+            bool isItalic = false;
+
+            if (elem.HasAttribute("style"))
+            {
+                string styleAttr = elem.GetAttribute("style");
+                var inlineDecl = WebUIBridge.Runtime.Style.CSSParser.ParseInlineStyle(styleAttr);
+                if (inlineDecl != null)
+                {
+                    if (inlineDecl.Color.HasValue) textColor = inlineDecl.Color.Value;
+                    if (inlineDecl.FontWeight == "bold" || inlineDecl.FontWeight == "700" || inlineDecl.FontWeight == "800" || inlineDecl.FontWeight == "900") isBold = true;
+                    if (inlineDecl.FontStyle == "italic") isItalic = true;
+                }
+            }
+
+            if (!textColor.HasValue && styleEngine != null)
+            {
+                var computedStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                if (computedStyle != null)
+                {
+                    if (computedStyle.Color.HasValue) textColor = computedStyle.Color.Value;
+                    if (computedStyle.FontWeight == "bold" || computedStyle.FontWeight == "700") isBold = true;
+                    if (computedStyle.FontStyle == "italic") isItalic = true;
+                }
+            }
+
+            if (isBold && !formatted.StartsWith("<b>") && !formatted.Contains("<b>"))
+            {
+                formatted = $"<b>{formatted}</b>";
+            }
+
+            if (isItalic && !formatted.StartsWith("<i>") && !formatted.Contains("<i>"))
+            {
+                formatted = $"<i>{formatted}</i>";
+            }
+
+            if (textColor.HasValue)
+            {
+                Color c = textColor.Value;
+                string hexColor = $"#{(byte)(c.r * 255):X2}{(byte)(c.g * 255):X2}{(byte)(c.b * 255):X2}";
+                formatted = $"<color={hexColor}>{formatted}</color>";
+            }
+
+            return formatted;
         }
 
         private string WrapRichText(string tag, string content)
