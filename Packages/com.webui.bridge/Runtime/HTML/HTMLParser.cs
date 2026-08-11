@@ -83,6 +83,14 @@ namespace WebUIBridge.Runtime.HTML
                         }
                         break;
 
+                    case HTMLTokenType.Comment:
+                        var commentNode = new CommentNode(token.TextValue);
+                        if (stack.Count > 0)
+                        {
+                            stack.Peek().AppendChild(commentNode);
+                        }
+                        break;
+
                     case HTMLTokenType.Text:
                         if (!string.IsNullOrWhiteSpace(token.TextValue))
                         {

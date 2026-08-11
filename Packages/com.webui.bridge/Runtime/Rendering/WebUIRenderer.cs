@@ -48,6 +48,11 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (node == null) return new VisualElement();
 
+            if (node is CommentNode)
+            {
+                return null;
+            }
+
             VisualElement ve;
 
             if (node is Element elem)
@@ -79,12 +84,17 @@ namespace WebUIBridge.Runtime.Rendering
             }
 
             // Render children
-            bool isTextLeafControl = ve is Label || ve is Button;
+            bool isTextLeafControl = ve is Label || ve is Button || (node is Element containerElem && IsTextLeafContainer(containerElem.TagName));
             foreach (var child in node.ChildNodes)
             {
+                if (child is CommentNode)
+                {
+                    continue; // HTML comments are documentation only and never rendered in UI Toolkit
+                }
+
                 if (isTextLeafControl && (child is TextNode || (child is Element childElem && IsTextFormattingTag(childElem.TagName))))
                 {
-                    continue; // Text & formatting elements are already formatted in the parent Label/Button text
+                    continue; // Text & formatting elements are already formatted in the parent text container
                 }
 
                 var childVe = RenderNode(child, styleEngine, assetLoader);
@@ -511,6 +521,14 @@ namespace WebUIBridge.Runtime.Rendering
 
             ApplyComputedStylesToVisualElement(elem, ve, styleEngine);
             return ve;
+        }
+
+        private static bool IsTextLeafContainer(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return false;
+            string t = tag.ToLowerInvariant();
+            return t == "blockquote" || t == "address" || t == "cite" || t == "q" || t == "p" ||
+                   t == "h1" || t == "h2" || t == "h3" || t == "h4" || t == "h5" || t == "h6" || t == "a";
         }
 
         private static bool IsTextFormattingTag(string tag)
