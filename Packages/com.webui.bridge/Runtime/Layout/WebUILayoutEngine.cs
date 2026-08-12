@@ -1218,22 +1218,15 @@ namespace WebUIBridge.Runtime.Layout
         public static void ApplyFontToElementAndChildren(VisualElement ve, Font font)
         {
             if (ve == null || font == null) return;
+            var fontDef = FontDefinition.FromFont(font);
             ve.style.unityFont = font;
-            try
-            {
-                ve.style.unityFontDefinition = FontDefinition.FromFont(font);
-            }
-            catch { }
+            ve.style.unityFontDefinition = fontDef;
             ve.MarkDirtyRepaint();
 
             SetStyleOnChildren(ve, c =>
             {
                 c.style.unityFont = font;
-                try
-                {
-                    c.style.unityFontDefinition = FontDefinition.FromFont(font);
-                }
-                catch { }
+                c.style.unityFontDefinition = fontDef;
                 c.MarkDirtyRepaint();
             });
         }
@@ -2249,6 +2242,10 @@ namespace WebUIBridge.Runtime.Layout
                         if (sl.text != label.text) sl.text = label.text;
                         if (!float.IsNaN(label.layout.width) && label.layout.width > 0) sl.style.width = label.layout.width;
                         if (!float.IsNaN(label.layout.height) && label.layout.height > 0) sl.style.height = label.layout.height;
+                        if (label.style.fontSize.keyword == StyleKeyword.Undefined) sl.style.fontSize = label.style.fontSize;
+                        if (label.style.unityFont.keyword == StyleKeyword.Undefined) sl.style.unityFont = label.style.unityFont;
+                        if (label.style.unityFontDefinition.keyword == StyleKeyword.Undefined) sl.style.unityFontDefinition = label.style.unityFontDefinition;
+                        if (label.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined) sl.style.unityFontStyleAndWeight = label.style.unityFontStyleAndWeight;
                         if (label.style.unityTextAlign.keyword == StyleKeyword.Undefined) sl.style.unityTextAlign = label.style.unityTextAlign;
                     }
                 }
@@ -2275,25 +2272,25 @@ namespace WebUIBridge.Runtime.Layout
                 }
                 else
                 {
-                    int rings = blur > 15f ? 3 : (blur > 5f ? 2 : 1);
-                    float stepR = blur / (rings * 1.5f);
+                    int rings = blur > 15f ? 4 : (blur > 6f ? 3 : (blur > 2f ? 2 : 1));
+                    float stepR = blur / (rings * 1.2f);
 
                     var offsets = new System.Collections.Generic.List<(Vector2 off, float alpha)>();
-                    offsets.Add((new Vector2(ox, oy), 0.90f));
+                    offsets.Add((new Vector2(ox, oy), 0.70f));
 
                     for (int r = 1; r <= rings; r++)
                     {
                         float radius = r * stepR;
-                        float alpha = 0.65f / r;
+                        float alpha = 0.45f / r;
 
                         offsets.Add((new Vector2(ox + radius, oy), alpha));
                         offsets.Add((new Vector2(ox - radius, oy), alpha));
                         offsets.Add((new Vector2(ox, oy + radius), alpha));
                         offsets.Add((new Vector2(ox, oy - radius), alpha));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.85f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.85f));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.85f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.85f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.9f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.9f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.9f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.9f));
                     }
 
                     foreach (var (off, aMult) in offsets)
