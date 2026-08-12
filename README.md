@@ -17,7 +17,7 @@
   * **Multi-Side Shorthands**: 1, 2, 3, and 4-value syntax support for `border-style` (e.g. `border-style: dotted dashed solid double`), `border-width`, `border-color`, `margin`, and `padding`.
   * **Vector Painting**: Pixel-perfect vector rendering powered by Unity UI Toolkit `Painter2D`.
 * **CSS Box Model & Dimension Engine**:
-  * **CSS Text Alignment & Direction**: Full support for `text-align` (`left`, `right`, `center`, `justify`, `start`, `end`), `text-align-last`, `vertical-align` (`middle`, `sub`, `super`, `top`, `bottom`, length offsets), `direction` (`ltr`, `rtl`), and `unicode-bidi` (`normal`, `bidi-override`, `isolate-override`).
+  * **CSS Text Alignment & Direction**: Full support for `text-align` (`left`, `right`, `center`, `justify`, `start`, `end`), `text-align-last` (`auto`, `left`, `right`, `center`, `justify`, `start`, `end`), `vertical-align` (`baseline`, `sub`, `super`, `top`, `text-top`, `middle`, `bottom`, `text-bottom`, length/%), `direction` (`ltr`, `rtl`), and `unicode-bidi` (`normal`, `bidi-override`, `isolate-override`).
   * **Text Formatting & Whitespace**: Standard HTML whitespace collapsing (`white-space: normal`, `pre`, `pre-wrap`, `nowrap`), `text-transform` (`uppercase`, `lowercase`, `capitalize`), `text-decoration` (`none`, `underline`, `line-through`), `text-indent`, `letter-spacing`, `word-spacing`, `line-height`, and `text-shadow`.
   * **Box Sizing & Margins**: `box-sizing` (`border-box`, `content-box`), vertical `margin` collapse between sibling block elements, auto margins for horizontal centering.
   * **Dimensions & Constraints**: `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height` with keywords (`auto`, `fit-content`, `max-content`, `min-content`).
