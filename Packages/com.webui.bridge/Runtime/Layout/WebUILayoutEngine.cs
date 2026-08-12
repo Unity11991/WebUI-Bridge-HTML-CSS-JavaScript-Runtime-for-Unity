@@ -381,19 +381,26 @@ namespace WebUIBridge.Runtime.Layout
                     if (val == "center")
                     {
                         if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleCenter;
+                        if (ve != null) SetStyleOnChildren(ve, v => { if (v is Label l) l.style.unityTextAlign = TextAnchor.MiddleCenter; });
                     }
                     else if (val == "right" || val == "end")
                     {
                         if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleRight;
+                        if (ve != null) SetStyleOnChildren(ve, v => { if (v is Label l) l.style.unityTextAlign = TextAnchor.MiddleRight; });
                     }
-                    else if (val == "left" || val == "start" || val == "justify")
+                    else if (val == "left" || val == "start" || val == "justify" || val == "auto")
                     {
                         if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleLeft;
+                        if (ve != null) SetStyleOnChildren(ve, v => { if (v is Label l) l.style.unityTextAlign = TextAnchor.MiddleLeft; });
                     }
                     break;
 
                 case "vertical-align":
-                    if (val == "middle" || val == "central")
+                    if (val == "baseline" || val == "auto")
+                    {
+                        s.alignSelf = Align.Auto;
+                    }
+                    else if (val == "middle" || val == "central")
                     {
                         s.alignSelf = Align.Center;
                     }
@@ -404,6 +411,20 @@ namespace WebUIBridge.Runtime.Layout
                     else if (val == "bottom" || val == "text-bottom")
                     {
                         s.alignSelf = Align.FlexEnd;
+                    }
+                    else if (val == "sub")
+                    {
+                        s.alignSelf = Align.FlexEnd;
+                        if (ve != null) ve.style.marginTop = 4;
+                    }
+                    else if (val == "super")
+                    {
+                        s.alignSelf = Align.FlexStart;
+                        if (ve != null) ve.style.marginTop = -4;
+                    }
+                    else if (TryParseLength(val, out Length valLen))
+                    {
+                        if (ve != null) ve.style.marginTop = -valLen.value;
                     }
                     break;
 
