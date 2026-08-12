@@ -65,7 +65,6 @@ namespace WebUIBridge.Runtime.Rendering
                 rootVe.style.width = Length.Percent(100);
                 rootVe.style.minHeight = Length.Percent(100);
                 rootVe.style.flexGrow = 1;
-                rootVe.style.color = Color.black;
             }
 
             var scrollView = new ScrollView(ScrollViewMode.Vertical);
@@ -279,7 +278,6 @@ namespace WebUIBridge.Runtime.Rendering
                     var label = new Label(cleanText);
                     label.style.whiteSpace = WhiteSpace.Normal;
                     label.style.flexShrink = 1;
-                    label.style.color = Color.black;
                     ve = label;
                 }
             }
@@ -347,6 +345,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h6":
                     var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    heading.style.color = Color.black;
                     heading.style.marginBottom = 6;
                     if (tag == "h1") heading.style.fontSize = 24;
                     else if (tag == "h2") heading.style.fontSize = 20;

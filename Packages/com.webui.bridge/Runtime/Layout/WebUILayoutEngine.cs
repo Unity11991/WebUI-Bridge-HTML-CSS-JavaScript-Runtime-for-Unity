@@ -569,6 +569,7 @@ namespace WebUIBridge.Runtime.Layout
                             s.textShadow = StyleKeyword.Null;
                             ve.style.textShadow = StyleKeyword.Null;
                             SetStyleOnChildren(ve, child => child.style.textShadow = StyleKeyword.Null);
+                            RemoveTextShadowOverlays(ve);
                         }
                         else
                         {
@@ -588,6 +589,7 @@ namespace WebUIBridge.Runtime.Layout
                                 s.textShadow = primaryTs;
                                 ve.style.textShadow = primaryTs;
                                 SetStyleOnChildren(ve, child => child.style.textShadow = primaryTs);
+                                ApplyTextShadowOverlays(ve, parsedShadows);
                             }
                         }
                     }
@@ -1864,6 +1866,66 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             return false;
+        }
+
+        private static void RemoveTextShadowOverlays(VisualElement ve)
+        {
+            if (ve == null) return;
+            var toRemove = new System.Collections.Generic.List<VisualElement>();
+            foreach (var child in ve.Children())
+            {
+                if (child.name == "__webui_text_shadow_overlay") toRemove.Add(child);
+            }
+            foreach (var old in toRemove) ve.Remove(old);
+        }
+
+        private static void ApplyTextShadowOverlays(VisualElement ve, System.Collections.Generic.List<TextShadow> shadows)
+        {
+            if (ve == null || shadows == null || shadows.Count == 0) return;
+
+            RemoveTextShadowOverlays(ve);
+
+            string mainText = "";
+            if (ve is Label lMain) mainText = lMain.text;
+            else if (ve is Button bMain) mainText = bMain.text;
+
+            if (string.IsNullOrEmpty(mainText))
+            {
+                foreach (var child in ve.Children())
+                {
+                    if (child is Label cL && !string.IsNullOrEmpty(cL.text) && cL.name != "__webui_text_shadow_overlay")
+                    {
+                        mainText = cL.text;
+                        break;
+                    }
+                }
+            }
+
+            if (string.IsNullOrEmpty(mainText)) return;
+
+            for (int i = shadows.Count - 1; i >= 0; i--)
+            {
+                var ts = shadows[i];
+
+                Label shadowLabel = new Label(mainText);
+                shadowLabel.name = "__webui_text_shadow_overlay";
+                shadowLabel.style.position = Position.Absolute;
+                shadowLabel.style.left = ts.offset.x;
+                shadowLabel.style.top = ts.offset.y;
+                shadowLabel.style.color = ts.color;
+
+                if (ve.style.fontSize.keyword == StyleKeyword.Undefined && ve.style.fontSize.value.value > 0) shadowLabel.style.fontSize = ve.style.fontSize;
+                if (ve.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFontStyleAndWeight = ve.style.unityFontStyleAndWeight;
+                if (ve.style.unityFont.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFont = ve.style.unityFont;
+                if (ve.style.unityFontDefinition.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFontDefinition = ve.style.unityFontDefinition;
+
+                if (ts.blurRadius > 0)
+                {
+                    shadowLabel.style.opacity = Mathf.Clamp(1f - (ts.blurRadius / 40f), 0.3f, 0.85f);
+                }
+
+                ve.Insert(0, shadowLabel);
+            }
         }
 
         public void Dispose()
