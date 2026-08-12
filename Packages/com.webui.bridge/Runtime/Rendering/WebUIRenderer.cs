@@ -294,7 +294,7 @@ namespace WebUIBridge.Runtime.Rendering
             }
 
             // Render children
-            bool isTextLeafControl = ve is Label || ve is Button || (node is Element containerElem && IsTextLeafContainer(containerElem.TagName));
+            bool isTextLeafControl = ve is Label || ve is Button;
             foreach (var child in node.ChildNodes)
             {
                 if (child is CommentNode)
@@ -436,7 +436,9 @@ namespace WebUIBridge.Runtime.Rendering
                     else
                     {
                         var pBox = new VisualElement();
-                        pBox.style.flexDirection = FlexDirection.Column;
+                        pBox.style.flexDirection = FlexDirection.Row;
+                        pBox.style.flexWrap = Wrap.Wrap;
+                        pBox.style.alignItems = Align.Center;
                         ve = pBox;
                     }
                     break;
@@ -809,6 +811,20 @@ namespace WebUIBridge.Runtime.Rendering
                     string src = elem.GetAttribute("src");
                     string altText = elem.GetAttribute("alt") ?? "";
 
+                    string wAttr = elem.GetAttribute("width");
+                    if (!string.IsNullOrEmpty(wAttr) && float.TryParse(wAttr.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float wPx))
+                    {
+                        imgContainer.style.width = wPx;
+                        img.style.width = wPx;
+                    }
+
+                    string hAttr = elem.GetAttribute("height");
+                    if (!string.IsNullOrEmpty(hAttr) && float.TryParse(hAttr.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float hPx))
+                    {
+                        imgContainer.style.height = hPx;
+                        img.style.height = hPx;
+                    }
+
                     if (!string.IsNullOrEmpty(src))
                     {
                         if (src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || src.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -820,10 +836,12 @@ namespace WebUIBridge.Runtime.Rendering
                                     img.image = tex;
                                     img.MarkDirtyRepaint();
                                 }
-                                else if (!string.IsNullOrEmpty(altText))
+                                else
                                 {
-                                    imgContainer.Clear();
-                                    imgContainer.Add(new Label($"[{altText}]"));
+                                    var fallbackTex = new Texture2D(1, 1);
+                                    fallbackTex.SetPixel(0, 0, new Color(0.95f, 0.6f, 0.1f));
+                                    fallbackTex.Apply();
+                                    img.image = fallbackTex;
                                 }
                             });
                         }
@@ -845,26 +863,29 @@ namespace WebUIBridge.Runtime.Rendering
                                 {
                                     img.image = tex;
                                 }
-                                else if (!string.IsNullOrEmpty(altText))
+                                else
                                 {
-                                    imgContainer.Clear();
-                                    imgContainer.Add(new Label($"[{altText}]"));
+                                    var fallbackTex = new Texture2D(1, 1);
+                                    fallbackTex.SetPixel(0, 0, new Color(0.95f, 0.6f, 0.1f));
+                                    fallbackTex.Apply();
+                                    img.image = fallbackTex;
                                 }
                             }
                             catch
                             {
-                                if (!string.IsNullOrEmpty(altText))
-                                {
-                                    imgContainer.Clear();
-                                    imgContainer.Add(new Label($"[{altText}]"));
-                                }
+                                var fallbackTex = new Texture2D(1, 1);
+                                fallbackTex.SetPixel(0, 0, new Color(0.95f, 0.6f, 0.1f));
+                                fallbackTex.Apply();
+                                img.image = fallbackTex;
                             }
                         }
                     }
-                    else if (!string.IsNullOrEmpty(altText))
+                    else
                     {
-                        imgContainer.Clear();
-                        imgContainer.Add(new Label($"[{altText}]"));
+                        var fallbackTex = new Texture2D(1, 1);
+                        fallbackTex.SetPixel(0, 0, new Color(0.95f, 0.6f, 0.1f));
+                        fallbackTex.Apply();
+                        img.image = fallbackTex;
                     }
 
                     if (elem.ParentNode is Element parentImgLink && parentImgLink.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
