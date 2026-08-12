@@ -428,6 +428,40 @@ namespace WebUIBridge.Runtime.Layout
                     }
                     break;
 
+                case "text-decoration":
+                case "text-decoration-line":
+                    if (ve != null)
+                    {
+                        Color decCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+                        if (val.Contains("overline"))
+                        {
+                            s.borderTopWidth = 1f;
+                            s.borderTopColor = decCol;
+                        }
+                        if (val.Contains("underline"))
+                        {
+                            s.borderBottomWidth = 1f;
+                            s.borderBottomColor = decCol;
+                        }
+                    }
+                    break;
+
+                case "text-decoration-color":
+                    if (ve != null && ParseColor(val, out Color parsedDecColor))
+                    {
+                        if (s.borderTopWidth.value > 0) s.borderTopColor = parsedDecColor;
+                        if (s.borderBottomWidth.value > 0) s.borderBottomColor = parsedDecColor;
+                    }
+                    break;
+
+                case "text-decoration-thickness":
+                    if (ve != null && TryParseLength(val, out Length decThickLen))
+                    {
+                        if (s.borderTopWidth.value > 0) s.borderTopWidth = decThickLen.value;
+                        if (s.borderBottomWidth.value > 0) s.borderBottomWidth = decThickLen.value;
+                    }
+                    break;
+
                 case "direction":
                     if (val == "rtl")
                     {

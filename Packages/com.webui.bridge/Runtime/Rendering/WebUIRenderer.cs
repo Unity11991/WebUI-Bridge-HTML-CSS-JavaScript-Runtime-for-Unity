@@ -1488,7 +1488,6 @@ namespace WebUIBridge.Runtime.Rendering
             if (dec == "none") return content;
 
             bool hasUnderline = dec.Contains("underline");
-            bool hasOverline = dec.Contains("overline");
             bool hasLineThrough = dec.Contains("line-through") || dec.Contains("strikethrough");
 
             string colorHex = "";
@@ -1503,14 +1502,6 @@ namespace WebUIBridge.Runtime.Rendering
                     content = $"<color={colorHex}><u></color>{content}<color={colorHex}></u></color>";
                 else
                     content = $"<u>{content}</u>";
-            }
-
-            if (hasOverline && !content.Contains("<overline>"))
-            {
-                if (!string.IsNullOrEmpty(colorHex))
-                    content = $"<color={colorHex}><overline></color>{content}<color={colorHex}></overline></color>";
-                else
-                    content = $"<overline>{content}</overline>";
             }
 
             if (hasLineThrough && !content.Contains("<s>"))
