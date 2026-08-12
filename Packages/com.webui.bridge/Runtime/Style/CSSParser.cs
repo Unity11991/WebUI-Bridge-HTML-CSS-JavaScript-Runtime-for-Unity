@@ -8,6 +8,7 @@ namespace WebUIBridge.Runtime.Style
     public class CSSParseResult
     {
         public List<CSSRule> Rules { get; } = new List<CSSRule>();
+        public List<string> Imports { get; } = new List<string>();
         public Dictionary<string, KeyframeAnimation> Keyframes { get; } = new Dictionary<string, KeyframeAnimation>(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -42,6 +43,17 @@ namespace WebUIBridge.Runtime.Style
             if (string.IsNullOrWhiteSpace(cssSource)) return result;
 
             string cleanCss = StripCssComments(cssSource);
+
+            // Detect @import rules (e.g. @import "https://..." or @import url(...))
+            var importMatches = Regex.Matches(cleanCss, @"@import\s+(?:url\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""]);?", RegexOptions.IgnoreCase);
+            foreach (Match m in importMatches)
+            {
+                string url = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+                if (!string.IsNullOrWhiteSpace(url) && !result.Imports.Contains(url.Trim()))
+                {
+                    result.Imports.Add(url.Trim());
+                }
+            }
 
             int pos = 0;
             int len = cleanCss.Length;

@@ -322,7 +322,7 @@ namespace WebUIBridge.Runtime.Fonts
             {
                 string block = match.Groups[1].Value;
                 var familyMatch = Regex.Match(block, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;", RegexOptions.IgnoreCase);
-                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^\s""'\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^'"";\)\s]+)['""]?\s*\)", RegexOptions.IgnoreCase);
 
                 if (familyMatch.Success)
                 {

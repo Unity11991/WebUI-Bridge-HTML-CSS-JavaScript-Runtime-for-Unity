@@ -33,30 +33,18 @@ namespace WebUIBridge.Runtime.Style
                 _keyframes[kvp.Key] = kvp.Value;
             }
 
-            ParseImportRules(cssSource);
-            IsDirty = true;
-        }
-
-        private void ParseImportRules(string cssSource)
-        {
-            if (string.IsNullOrWhiteSpace(cssSource) || !cssSource.Contains("@import")) return;
-
-            var importMatches = System.Text.RegularExpressions.Regex.Matches(cssSource, @"@import\s+(?:url\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""]);?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-
-            foreach (System.Text.RegularExpressions.Match match in importMatches)
+            foreach (var importUrl in parsed.Imports)
             {
-                string url = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
-                if (!string.IsNullOrEmpty(url))
+                if (!string.IsNullOrEmpty(importUrl) && (importUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || importUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
                 {
-                    if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl, loadedFonts =>
                     {
-                        WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
-                        {
-                            IsDirty = true;
-                        });
-                    }
+                        IsDirty = true;
+                    });
                 }
             }
+
+            IsDirty = true;
         }
 
         public void ApplyStyles(Document doc, List<CSSRule> rules)
