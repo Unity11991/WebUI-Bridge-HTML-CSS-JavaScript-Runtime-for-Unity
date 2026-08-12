@@ -336,8 +336,8 @@ namespace WebUIBridge.Runtime.Layout
                 case "font-variant-caps":
                     if (val.Contains("small-caps") && ve != null)
                     {
-                        if (ve is Label lCaps) lCaps.style.textTransform = TextTransform.Uppercase;
-                        SetStyleOnChildren(ve, c => { if (c is Label childL) childL.style.textTransform = TextTransform.Uppercase; });
+                        if (ve is Label lCaps) lCaps.text = lCaps.text.ToUpperInvariant();
+                        SetStyleOnChildren(ve, c => { if (c is Label childL) childL.text = childL.text.ToUpperInvariant(); });
                     }
                     break;
 
@@ -1228,8 +1228,8 @@ namespace WebUIBridge.Runtime.Layout
             if (ve.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined)
             {
                 var cur = ve.style.unityFontStyleAndWeight.value;
-                if (cur == FontStyle.Bold || cur == FontStyle.BoldItalic) isBold = true;
-                if (cur == FontStyle.Italic || cur == FontStyle.BoldItalic) isItalic = true;
+                if (cur == FontStyle.Bold || cur == FontStyle.BoldAndItalic) isBold = true;
+                if (cur == FontStyle.Italic || cur == FontStyle.BoldAndItalic) isItalic = true;
             }
 
             if (!string.IsNullOrEmpty(weightVal))
@@ -1259,7 +1259,7 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             FontStyle fontStyle;
-            if (isBold && isItalic) fontStyle = FontStyle.BoldItalic;
+            if (isBold && isItalic) fontStyle = FontStyle.BoldAndItalic;
             else if (isBold) fontStyle = FontStyle.Bold;
             else if (isItalic) fontStyle = FontStyle.Italic;
             else fontStyle = FontStyle.Normal;
