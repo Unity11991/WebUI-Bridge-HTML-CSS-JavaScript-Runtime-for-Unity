@@ -563,25 +563,18 @@ namespace WebUIBridge.Runtime.Layout
 
                 case "text-shadow":
                     {
-                        var ts = new TextShadow();
-                        string firstShadow = val.Split(',')[0].Trim();
-                        string[] parts = firstShadow.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                        if (parts.Length >= 2)
+                        Color defColor = ve != null && ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+                        var shadows = ParseTextShadowList(val, defColor);
+                        if (shadows.Count > 0)
                         {
-                            if (TryParseFloat(parts[0], out float tsX)) ts.offset = new Vector2(tsX, ts.offset.y);
-                            if (TryParseFloat(parts[1], out float tsY)) ts.offset = new Vector2(ts.offset.x, tsY);
-                            for (int i = 2; i < parts.Length; i++)
+                            var primaryTs = shadows[0];
+                            s.textShadow = primaryTs;
+                            if (ve is Label lTs) lTs.style.textShadow = primaryTs;
+                            SetStyleOnChildren(ve, child =>
                             {
-                                if (ColorUtility.TryParseHtmlString(parts[i], out Color tsCol))
-                                {
-                                    ts.color = tsCol;
-                                    break;
-                                }
-                            }
+                                if (child is Label cLabel) cLabel.style.textShadow = primaryTs;
+                            });
                         }
-                        s.textShadow = ts;
-                        if (ve is Label lTs) lTs.style.textShadow = ts;
-                        foreach (var c in ve.Children()) if (c is Label childL) childL.style.textShadow = ts;
                     }
                     break;
 
@@ -1811,6 +1804,65 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             line = string.Join(" ", lineList);
+        }
+
+        public static System.Collections.Generic.List<TextShadow> ParseTextShadowList(string val, Color defaultColor)
+        {
+            var list = new System.Collections.Generic.List<TextShadow>();
+            if (string.IsNullOrWhiteSpace(val) || val == "none") return list;
+
+            string[] shadowStrs = val.Split(',');
+            foreach (var shadowStr in shadowStrs)
+            {
+                string raw = shadowStr.Trim();
+                if (string.IsNullOrEmpty(raw)) continue;
+
+                string[] tokens = raw.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (tokens.Length < 2) continue;
+
+                TextShadow ts = new TextShadow();
+                ts.color = defaultColor;
+                ts.blurRadius = 0f;
+
+                Color parsedColor = Color.clear;
+                bool hasColor = false;
+                var lengths = new System.Collections.Generic.List<float>();
+
+                foreach (var token in tokens)
+                {
+                    if (ParseColor(token, out Color c))
+                    {
+                        parsedColor = c;
+                        hasColor = true;
+                    }
+                    else if (TryParseFloat(token, out float fVal))
+                    {
+                        lengths.Add(fVal);
+                    }
+                    else if (TryParseLength(token, out Length len))
+                    {
+                        lengths.Add(len.value);
+                    }
+                }
+
+                if (hasColor)
+                {
+                    ts.color = parsedColor;
+                }
+
+                if (lengths.Count >= 2)
+                {
+                    ts.offset = new Vector2(lengths[0], lengths[1]);
+                }
+                if (lengths.Count >= 3)
+                {
+                    ts.blurRadius = lengths[2];
+                }
+
+                list.Add(ts);
+            }
+
+            return list;
         }
 
         public void Dispose()
