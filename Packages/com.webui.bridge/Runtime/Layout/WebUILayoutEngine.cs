@@ -567,11 +567,8 @@ namespace WebUIBridge.Runtime.Layout
                         if (val.Trim().ToLowerInvariant() == "none")
                         {
                             s.textShadow = StyleKeyword.Null;
-                            if (ve is Label lNone) lNone.style.textShadow = StyleKeyword.Null;
-                            SetStyleOnChildren(ve, child =>
-                            {
-                                if (child is Label cLabel) cLabel.style.textShadow = StyleKeyword.Null;
-                            });
+                            ve.style.textShadow = StyleKeyword.Null;
+                            SetStyleOnChildren(ve, child => child.style.textShadow = StyleKeyword.Null);
                         }
                         else
                         {
@@ -589,11 +586,8 @@ namespace WebUIBridge.Runtime.Layout
                             {
                                 TextShadow primaryTs = parsedShadows[0];
                                 s.textShadow = primaryTs;
-                                if (ve is Label lTs) lTs.style.textShadow = primaryTs;
-                                SetStyleOnChildren(ve, child =>
-                                {
-                                    if (child is Label cLabel) cLabel.style.textShadow = primaryTs;
-                                });
+                                ve.style.textShadow = primaryTs;
+                                SetStyleOnChildren(ve, child => child.style.textShadow = primaryTs);
                             }
                         }
                     }

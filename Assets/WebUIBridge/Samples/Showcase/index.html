@@ -3,48 +3,49 @@
 
 <head>
   <style>
-    h1 {
-      text-decoration-line: underline;
-      text-decoration-style: solid;
-      /* this is default */
+    body {
+      background-color: #121212;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+      padding: 20px;
     }
 
-    h2 {
-      text-decoration-line: underline;
-      text-decoration-style: double;
+    h1.ex1 {
+      text-shadow: 2px 2px;
     }
 
-    h3 {
-      text-decoration-line: underline;
-      text-decoration-style: dotted;
+    h1.ex2 {
+      text-shadow: 2px 2px red;
     }
 
-    p.ex1 {
-      text-decoration-line: underline;
-      text-decoration-style: dashed;
+    h1.ex3 {
+      text-shadow: 2px 2px 5px red;
     }
 
-    p.ex2 {
-      text-decoration-line: underline;
-      text-decoration-style: wavy;
+    h1.neon1 {
+      text-shadow: 0 0 3px #ff0000, 0 0 5px #0000ff;
     }
 
-    p.ex3 {
-      text-decoration-line: underline;
-      text-decoration-color: red;
-      text-decoration-style: wavy;
+    h1.neon2 {
+      color: white;
+      text-shadow: 1px 1px 2px black, 0 0 25px blue, 0 0 5px red;
     }
   </style>
 </head>
 
 <body>
 
-  <h1>Heading 1</h1>
-  <h2>Heading 2</h2>
-  <h3>Heading 3</h3>
-  <p class="ex1">A paragraph.</p>
-  <p class="ex2">Another paragraph.</p>
-  <p class="ex3">Another paragraph.</p>
+  <h2>CSS Text Shadow Showcase</h2>
+
+  <h1 class="ex1">Text-shadow simple offset!</h1>
+
+  <h1 class="ex2">Horizontal and vertical shadow with red color!</h1>
+
+  <h1 class="ex3">Shadow with color and 5px blur radius!</h1>
+
+  <h1 class="neon1">Text-shadow with red and blue neon glow!</h1>
+
+  <h1 class="neon2">Text-shadow with multi-layered neon glow!</h1>
 
 </body>
 
