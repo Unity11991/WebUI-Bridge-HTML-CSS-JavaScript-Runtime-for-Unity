@@ -2137,9 +2137,12 @@ namespace WebUIBridge.Runtime.Layout
 
                 foreach (var child in shadowGroup.Children())
                 {
-                    if (child is Label sl && sl.text != label.text)
+                    if (child is Label sl)
                     {
-                        sl.text = label.text;
+                        if (sl.text != label.text) sl.text = label.text;
+                        if (!float.IsNaN(label.layout.width) && label.layout.width > 0) sl.style.width = label.layout.width;
+                        if (!float.IsNaN(label.layout.height) && label.layout.height > 0) sl.style.height = label.layout.height;
+                        if (label.style.unityTextAlign.keyword == StyleKeyword.Undefined) sl.style.unityTextAlign = label.style.unityTextAlign;
                     }
                 }
             }
@@ -2224,6 +2227,14 @@ namespace WebUIBridge.Runtime.Layout
             shadowLabel.style.position = Position.Absolute;
             shadowLabel.style.left = offsetX;
             shadowLabel.style.top = offsetY;
+            if (!float.IsNaN(src.layout.width) && src.layout.width > 0)
+            {
+                shadowLabel.style.width = src.layout.width;
+            }
+            if (!float.IsNaN(src.layout.height) && src.layout.height > 0)
+            {
+                shadowLabel.style.height = src.layout.height;
+            }
             shadowLabel.style.color = color;
 
             if (src.style.fontSize.keyword == StyleKeyword.Undefined) shadowLabel.style.fontSize = src.style.fontSize;

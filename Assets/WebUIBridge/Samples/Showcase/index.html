@@ -4,34 +4,13 @@
 <head>
 
   <style>
-    @font-palette-values --blue-nabla {
-      font-family: "Nabla";
-      base-palette: 2;
-      /* this is Nabla's blue palette */
-    }
-
-    @font-palette-values --grey-nabla {
-      font-family: "Nabla";
-      base-palette: 3;
-      /* this is Nabla's grey palette */
-    }
-
-    @keyframes animate-palette {
-      from {
-        font-palette: --grey-nabla;
-      }
-
-      to {
-        font-palette: --blue-nabla;
-      }
-    }
-
     p {
+      text-shadow: 2px 2px 5px red;
       font-family: "Nabla", fantasy;
-      font-size: 5rem;
+      font-size: 50px;
+      color: aqua;
       margin: 0;
       text-align: center;
-      animation: animate-palette 4s infinite alternate linear;
     }
   </style>
 </head>
