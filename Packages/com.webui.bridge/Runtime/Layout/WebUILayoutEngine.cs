@@ -429,19 +429,81 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "text-decoration":
+                    if (ve != null)
+                    {
+                        ParseTextDecorationShorthand(val, out string decLine, out string decColStr, out string decStyleStr, out string decThickStr);
+                        if (string.IsNullOrEmpty(decLine)) decLine = val;
+
+                        Color decColor = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+                        if (!string.IsNullOrEmpty(decColStr) && ParseColor(decColStr, out Color pCol))
+                        {
+                            decColor = pCol;
+                        }
+
+                        float thickPx = 1f;
+                        if (!string.IsNullOrEmpty(decThickStr) && TryParseLength(decThickStr, out Length tLen))
+                        {
+                            thickPx = tLen.unit == LengthUnit.Percent ? (ve.style.fontSize.value.value > 0 ? ve.style.fontSize.value.value * (tLen.value / 100f) : tLen.value) : tLen.value;
+                        }
+
+                        string dStyle = string.IsNullOrEmpty(decStyleStr) ? "solid" : decStyleStr;
+
+                        if (decLine.Contains("overline"))
+                        {
+                            s.borderTopWidth = thickPx;
+                            s.borderTopColor = decColor;
+                            ApplyBorderStyle(s, "top", dStyle, ve);
+                        }
+                        if (decLine.Contains("underline"))
+                        {
+                            s.borderBottomWidth = thickPx;
+                            s.borderBottomColor = decColor;
+                            ApplyBorderStyle(s, "bottom", dStyle, ve);
+                        }
+                        if (decLine.Contains("line-through") || decLine.Contains("strikethrough"))
+                        {
+                            if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
+                            {
+                                lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
+                            }
+                            SetStyleOnChildren(ve, child =>
+                            {
+                                if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                {
+                                    cLabel.text = $"<s>{cLabel.text}</s>";
+                                }
+                            });
+                        }
+                    }
+                    break;
+
                 case "text-decoration-line":
                     if (ve != null)
                     {
                         Color decCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
                         if (val.Contains("overline"))
                         {
-                            s.borderTopWidth = 1f;
+                            s.borderTopWidth = s.borderTopWidth.value > 0 ? s.borderTopWidth.value : 1f;
                             s.borderTopColor = decCol;
                         }
                         if (val.Contains("underline"))
                         {
-                            s.borderBottomWidth = 1f;
+                            s.borderBottomWidth = s.borderBottomWidth.value > 0 ? s.borderBottomWidth.value : 1f;
                             s.borderBottomColor = decCol;
+                        }
+                        if (val.Contains("line-through") || val.Contains("strikethrough"))
+                        {
+                            if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
+                            {
+                                lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
+                            }
+                            SetStyleOnChildren(ve, child =>
+                            {
+                                if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                {
+                                    cLabel.text = $"<s>{cLabel.text}</s>";
+                                }
+                            });
                         }
                     }
                     break;
@@ -449,16 +511,30 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-decoration-color":
                     if (ve != null && ParseColor(val, out Color parsedDecColor))
                     {
-                        if (s.borderTopWidth.value > 0) s.borderTopColor = parsedDecColor;
-                        if (s.borderBottomWidth.value > 0) s.borderBottomColor = parsedDecColor;
+                        s.borderTopColor = parsedDecColor;
+                        s.borderBottomColor = parsedDecColor;
+                    }
+                    break;
+
+                case "text-decoration-style":
+                    if (ve != null)
+                    {
+                        if (s.borderTopWidth.value > 0) ApplyBorderStyle(s, "top", val, ve);
+                        if (s.borderBottomWidth.value > 0) ApplyBorderStyle(s, "bottom", val, ve);
+                        else ApplyBorderStyle(s, "bottom", val, ve);
                     }
                     break;
 
                 case "text-decoration-thickness":
-                    if (ve != null && TryParseLength(val, out Length decThickLen))
+                    if (ve != null)
                     {
-                        if (s.borderTopWidth.value > 0) s.borderTopWidth = decThickLen.value;
-                        if (s.borderBottomWidth.value > 0) s.borderBottomWidth = decThickLen.value;
+                        float thickVal = 1f;
+                        if (TryParseLength(val, out Length decThickLen))
+                        {
+                            thickVal = decThickLen.unit == LengthUnit.Percent ? (ve.style.fontSize.value.value > 0 ? ve.style.fontSize.value.value * (decThickLen.value / 100f) : decThickLen.value) : decThickLen.value;
+                        }
+                        s.borderTopWidth = thickVal;
+                        s.borderBottomWidth = thickVal;
                     }
                     break;
 
@@ -1696,6 +1772,42 @@ namespace WebUIBridge.Runtime.Layout
                     ApplyMarginCollapse(child);
                 }
             }
+        }
+
+        private static void ParseTextDecorationShorthand(string shorthand, out string line, out string color, out string style, out string thickness)
+        {
+            line = "";
+            color = "";
+            style = "";
+            thickness = "";
+
+            if (string.IsNullOrEmpty(shorthand)) return;
+
+            string[] tokens = shorthand.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var lineList = new System.Collections.Generic.List<string>();
+
+            foreach (var token in tokens)
+            {
+                string t = token.ToLowerInvariant().Trim();
+                if (t == "none" || t == "underline" || t == "overline" || t == "line-through" || t == "strikethrough")
+                {
+                    lineList.Add(t);
+                }
+                else if (t == "solid" || t == "double" || t == "dotted" || t == "dashed" || t == "wavy")
+                {
+                    style = t;
+                }
+                else if (t == "auto" || t == "from-font" || TryParseLength(t, out _))
+                {
+                    thickness = t;
+                }
+                else if (ParseColor(t, out _))
+                {
+                    color = t;
+                }
+            }
+
+            line = string.Join(" ", lineList);
         }
 
         public void Dispose()
