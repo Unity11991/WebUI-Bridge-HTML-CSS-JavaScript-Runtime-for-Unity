@@ -2272,26 +2272,26 @@ namespace WebUIBridge.Runtime.Layout
                     float stepR = blur / (rings * 1.5f);
 
                     var offsets = new System.Collections.Generic.List<(Vector2 off, float alpha)>();
-                    offsets.Add((new Vector2(ox, oy), 0.40f));
+                    offsets.Add((new Vector2(ox, oy), 0.90f));
 
                     for (int r = 1; r <= rings; r++)
                     {
                         float radius = r * stepR;
-                        float alpha = 0.25f / r;
+                        float alpha = 0.65f / r;
 
                         offsets.Add((new Vector2(ox + radius, oy), alpha));
                         offsets.Add((new Vector2(ox - radius, oy), alpha));
                         offsets.Add((new Vector2(ox, oy + radius), alpha));
                         offsets.Add((new Vector2(ox, oy - radius), alpha));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.85f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.85f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.85f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.85f));
                     }
 
                     foreach (var (off, aMult) in offsets)
                     {
-                        Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * aMult);
+                        Color c = new Color(baseColor.r, baseColor.g, baseColor.b, Mathf.Clamp01(baseColor.a * aMult));
                         var shadowLabel = CreateShadowLabel(label, c, off.x, off.y);
                         shadowGroup.Add(shadowLabel);
                     }

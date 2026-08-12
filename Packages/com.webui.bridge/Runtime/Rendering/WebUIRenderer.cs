@@ -214,14 +214,43 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    using (var client = new System.Net.Http.HttpClient())
+                    string cssText = "";
+                    try
                     {
-                        client.Timeout = TimeSpan.FromSeconds(5);
-                        string cssText = client.GetStringAsync(href).GetAwaiter().GetResult();
-                        if (!string.IsNullOrWhiteSpace(cssText))
+                        using (var www = UnityEngine.Networking.UnityWebRequest.Get(href))
                         {
-                            styleEngine.ParseStyleSheet(cssText);
+                            www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                            var op = www.SendWebRequest();
+                            while (!op.isDone)
+                            {
+                                System.Threading.Thread.Sleep(5);
+                            }
+                            if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                            {
+                                cssText = www.downloadHandler.text;
+                            }
                         }
+                    }
+                    catch { }
+
+                    if (string.IsNullOrWhiteSpace(cssText))
+                    {
+                        try
+                        {
+                            using (var handler = new System.Net.Http.HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate })
+                            using (var client = new System.Net.Http.HttpClient(handler))
+                            {
+                                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                                client.Timeout = TimeSpan.FromSeconds(5);
+                                cssText = client.GetStringAsync(href).GetAwaiter().GetResult();
+                            }
+                        }
+                        catch { }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(cssText))
+                    {
+                        styleEngine.ParseStyleSheet(cssText);
                     }
                 }
                 else
