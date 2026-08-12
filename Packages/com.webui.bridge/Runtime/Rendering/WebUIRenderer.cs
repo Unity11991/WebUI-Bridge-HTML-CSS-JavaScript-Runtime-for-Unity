@@ -1361,17 +1361,20 @@ namespace WebUIBridge.Runtime.Rendering
 
                 string textDec = decl.GetPropertyValue("text-decoration");
                 if (string.IsNullOrEmpty(textDec)) textDec = decl.GetPropertyValue("text-decoration-line");
+                string decColor = decl.GetPropertyValue("text-decoration-color");
+                string decStyle = decl.GetPropertyValue("text-decoration-style");
+                string decThickness = decl.GetPropertyValue("text-decoration-thickness");
                 
                 if (tag == "a")
                 {
-                    if (textDec != "none" && !formatted.Contains("<u>"))
+                    if (textDec != "none")
                     {
-                        formatted = $"<u>{formatted}</u>";
+                        formatted = ApplyTextDecoration(formatted, string.IsNullOrEmpty(textDec) ? "underline" : textDec, decColor, decStyle, decThickness);
                     }
                 }
                 else if (!string.IsNullOrEmpty(textDec) && textDec != "none")
                 {
-                    formatted = ApplyTextDecoration(formatted, textDec);
+                    formatted = ApplyTextDecoration(formatted, textDec, decColor, decStyle, decThickness);
                 }
 
                 string fontSz = decl.GetPropertyValue("font-size");
@@ -1478,18 +1481,46 @@ namespace WebUIBridge.Runtime.Rendering
             return content;
         }
 
-        private static string ApplyTextDecoration(string content, string decoration)
+        private static string ApplyTextDecoration(string content, string decoration, string? decColor = null, string? decStyle = null, string? decThickness = null)
         {
             if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(decoration)) return content;
-            decoration = decoration.ToLowerInvariant().Trim();
-            if (decoration.Contains("underline") && !content.Contains("<u>"))
+            string dec = decoration.ToLowerInvariant().Trim();
+            if (dec == "none") return content;
+
+            bool hasUnderline = dec.Contains("underline");
+            bool hasOverline = dec.Contains("overline");
+            bool hasLineThrough = dec.Contains("line-through") || dec.Contains("strikethrough");
+
+            string colorHex = "";
+            if (!string.IsNullOrEmpty(decColor) && WebUILayoutEngine.ParseColor(decColor, out Color parsedDecCol))
             {
-                content = $"<u>{content}</u>";
+                colorHex = $"#{(byte)(parsedDecCol.r * 255):X2}{(byte)(parsedDecCol.g * 255):X2}{(byte)(parsedDecCol.b * 255):X2}";
             }
-            if ((decoration.Contains("line-through") || decoration.Contains("strikethrough")) && !content.Contains("<s>"))
+
+            if (hasUnderline && !content.Contains("<u>"))
             {
-                content = $"<s>{content}</s>";
+                if (!string.IsNullOrEmpty(colorHex))
+                    content = $"<color={colorHex}><u></color>{content}<color={colorHex}></u></color>";
+                else
+                    content = $"<u>{content}</u>";
             }
+
+            if (hasOverline && !content.Contains("<overline>"))
+            {
+                if (!string.IsNullOrEmpty(colorHex))
+                    content = $"<color={colorHex}><overline></color>{content}<color={colorHex}></overline></color>";
+                else
+                    content = $"<overline>{content}</overline>";
+            }
+
+            if (hasLineThrough && !content.Contains("<s>"))
+            {
+                if (!string.IsNullOrEmpty(colorHex))
+                    content = $"<color={colorHex}><s></color>{content}<color={colorHex}></s></color>";
+                else
+                    content = $"<s>{content}</s>";
+            }
+
             return content;
         }
 
