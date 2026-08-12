@@ -2178,7 +2178,16 @@ namespace WebUIBridge.Runtime.Layout
             }
             else
             {
+                var children = new System.Collections.Generic.List<VisualElement>();
                 foreach (var child in ve.Children())
+                {
+                    if (child != null && child.name != "__webui_text_shadow__")
+                    {
+                        children.Add(child);
+                    }
+                }
+
+                foreach (var child in children)
                 {
                     ApplyTextShadowToElement(child, shadowCss);
                 }
@@ -2196,7 +2205,16 @@ namespace WebUIBridge.Runtime.Layout
             }
             else
             {
+                var children = new System.Collections.Generic.List<VisualElement>();
                 foreach (var child in ve.Children())
+                {
+                    if (child != null && child.name != "__webui_text_shadow__")
+                    {
+                        children.Add(child);
+                    }
+                }
+
+                foreach (var child in children)
                 {
                     ApplyTextShadowToElement(child, ts);
                 }
@@ -2242,10 +2260,6 @@ namespace WebUIBridge.Runtime.Layout
                         if (sl.text != label.text) sl.text = label.text;
                         if (!float.IsNaN(label.layout.width) && label.layout.width > 0) sl.style.width = label.layout.width;
                         if (!float.IsNaN(label.layout.height) && label.layout.height > 0) sl.style.height = label.layout.height;
-                        if (label.style.fontSize.keyword == StyleKeyword.Undefined) sl.style.fontSize = label.style.fontSize;
-                        if (label.style.unityFont.keyword == StyleKeyword.Undefined) sl.style.unityFont = label.style.unityFont;
-                        if (label.style.unityFontDefinition.keyword == StyleKeyword.Undefined) sl.style.unityFontDefinition = label.style.unityFontDefinition;
-                        if (label.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined) sl.style.unityFontStyleAndWeight = label.style.unityFontStyleAndWeight;
                         if (label.style.unityTextAlign.keyword == StyleKeyword.Undefined) sl.style.unityTextAlign = label.style.unityTextAlign;
                     }
                 }
@@ -2272,30 +2286,30 @@ namespace WebUIBridge.Runtime.Layout
                 }
                 else
                 {
-                    int rings = blur > 15f ? 4 : (blur > 6f ? 3 : (blur > 2f ? 2 : 1));
-                    float stepR = blur / (rings * 1.2f);
+                    int rings = blur > 15f ? 3 : (blur > 5f ? 2 : 1);
+                    float stepR = blur / (rings * 1.5f);
 
                     var offsets = new System.Collections.Generic.List<(Vector2 off, float alpha)>();
-                    offsets.Add((new Vector2(ox, oy), 0.70f));
+                    offsets.Add((new Vector2(ox, oy), 0.40f));
 
                     for (int r = 1; r <= rings; r++)
                     {
                         float radius = r * stepR;
-                        float alpha = 0.45f / r;
+                        float alpha = 0.25f / r;
 
                         offsets.Add((new Vector2(ox + radius, oy), alpha));
                         offsets.Add((new Vector2(ox - radius, oy), alpha));
                         offsets.Add((new Vector2(ox, oy + radius), alpha));
                         offsets.Add((new Vector2(ox, oy - radius), alpha));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.9f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.9f));
-                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.9f));
-                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.9f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
                     }
 
                     foreach (var (off, aMult) in offsets)
                     {
-                        Color c = new Color(baseColor.r, baseColor.g, baseColor.b, Mathf.Clamp01(baseColor.a * aMult));
+                        Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * aMult);
                         var shadowLabel = CreateShadowLabel(label, c, off.x, off.y);
                         shadowGroup.Add(shadowLabel);
                     }

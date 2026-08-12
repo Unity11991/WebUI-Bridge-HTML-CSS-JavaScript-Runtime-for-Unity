@@ -216,7 +216,6 @@ namespace WebUIBridge.Runtime.Rendering
                 {
                     using (var client = new System.Net.Http.HttpClient())
                     {
-                        client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
                         client.Timeout = TimeSpan.FromSeconds(5);
                         string cssText = client.GetStringAsync(href).GetAwaiter().GetResult();
                         if (!string.IsNullOrWhiteSpace(cssText))
