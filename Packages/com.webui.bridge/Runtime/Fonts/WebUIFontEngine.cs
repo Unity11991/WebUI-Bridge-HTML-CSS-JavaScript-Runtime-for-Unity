@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.UIElements;
 
 namespace WebUIBridge.Runtime.Fonts
 {
@@ -118,6 +119,54 @@ namespace WebUIBridge.Runtime.Fonts
                     callback?.Invoke(font);
                 }
             });
+        }
+
+        public static FontDefinition GetOrCreateFontDefinition(Font font)
+        {
+            if (font == null)
+            {
+                Font? defaultFont = GetDefaultBuiltinFont();
+                if (defaultFont != null) return FontDefinition.FromFont(defaultFont);
+                return default;
+            }
+
+            try
+            {
+                var fontAsset = UnityEngine.TextCore.Text.FontAsset.CreateFontAsset(font);
+                if (fontAsset != null)
+                {
+                    return FontDefinition.FromSDFFont(fontAsset);
+                }
+            }
+            catch { }
+
+            try
+            {
+                var tmpAsset = TMPro.TMP_FontAsset.CreateFontAsset(font);
+                if (tmpAsset != null)
+                {
+                    return FontDefinition.FromSDFFont(tmpAsset);
+                }
+            }
+            catch { }
+
+            try
+            {
+                var fontDef = FontDefinition.FromFont(font);
+                if (fontDef.font != null || fontDef.fontAsset != null)
+                {
+                    return fontDef;
+                }
+            }
+            catch { }
+
+            Font? fallback = GetDefaultBuiltinFont();
+            if (fallback != null)
+            {
+                try { return FontDefinition.FromFont(fallback); } catch { }
+            }
+
+            return default;
         }
 
         public static Font? GetDefaultBuiltinFont()

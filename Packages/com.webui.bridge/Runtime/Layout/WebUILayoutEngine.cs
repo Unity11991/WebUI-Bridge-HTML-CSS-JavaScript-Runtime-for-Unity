@@ -1207,22 +1207,10 @@ namespace WebUIBridge.Runtime.Layout
             if (ve == null || font == null) return;
 
             ve.style.unityFont = font;
-
-            try
+            var fontDef = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetOrCreateFontDefinition(font);
+            if (fontDef.font != null || fontDef.fontAsset != null)
             {
-                var fontDef = FontDefinition.FromFont(font);
-                if (fontDef.font != null || fontDef.fontAsset != null)
-                {
-                    ve.style.unityFontDefinition = fontDef;
-                }
-                else
-                {
-                    ve.style.unityFontDefinition = StyleKeyword.Null;
-                }
-            }
-            catch
-            {
-                ve.style.unityFontDefinition = StyleKeyword.Null;
+                ve.style.unityFontDefinition = fontDef;
             }
 
             ve.MarkDirtyRepaint();
@@ -1230,21 +1218,9 @@ namespace WebUIBridge.Runtime.Layout
             SetStyleOnChildren(ve, c =>
             {
                 c.style.unityFont = font;
-                try
+                if (fontDef.font != null || fontDef.fontAsset != null)
                 {
-                    var fontDef = FontDefinition.FromFont(font);
-                    if (fontDef.font != null || fontDef.fontAsset != null)
-                    {
-                        c.style.unityFontDefinition = fontDef;
-                    }
-                    else
-                    {
-                        c.style.unityFontDefinition = StyleKeyword.Null;
-                    }
-                }
-                catch
-                {
-                    c.style.unityFontDefinition = StyleKeyword.Null;
+                    c.style.unityFontDefinition = fontDef;
                 }
                 c.MarkDirtyRepaint();
             });
