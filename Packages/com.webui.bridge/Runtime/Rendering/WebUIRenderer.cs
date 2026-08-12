@@ -1379,6 +1379,36 @@ namespace WebUIBridge.Runtime.Rendering
                         formatted = $"<space={px}px>{formatted}";
                     }
                 }
+
+                string vertAlign = decl.GetPropertyValue("vertical-align");
+                if (!string.IsNullOrEmpty(vertAlign))
+                {
+                    if (vertAlign == "sub")
+                    {
+                        if (!formatted.Contains("<sub>")) formatted = $"<sub>{formatted}</sub>";
+                    }
+                    else if (vertAlign == "super")
+                    {
+                        if (!formatted.Contains("<sup>")) formatted = $"<sup>{formatted}</sup>";
+                    }
+                    else if (WebUILayoutEngine.TryParseLength(vertAlign, out Length vLen))
+                    {
+                        int vOffsetPx = Mathf.RoundToInt(vLen.value);
+                        formatted = $"<voffset={vOffsetPx}px>{formatted}</voffset>";
+                    }
+                }
+
+                string dirStr = decl.GetPropertyValue("direction");
+                string bidiStr = decl.GetPropertyValue("unicode-bidi");
+                if (dirStr == "rtl")
+                {
+                    if (bidiStr == "bidi-override" || bidiStr == "isolate-override")
+                    {
+                        char[] charArray = formatted.ToCharArray();
+                        System.Array.Reverse(charArray);
+                        formatted = new string(charArray);
+                    }
+                }
             }
             else if (tag == "a")
             {

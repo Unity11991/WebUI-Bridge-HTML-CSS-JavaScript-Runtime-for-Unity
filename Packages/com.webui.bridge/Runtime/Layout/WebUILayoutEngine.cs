@@ -347,7 +347,7 @@ namespace WebUIBridge.Runtime.Layout
                             }
                         }
                     }
-                    else if (val == "right")
+                    else if (val == "right" || val == "end")
                     {
                         s.unityTextAlign = TextAnchor.MiddleRight;
                         s.alignItems = Align.FlexEnd;
@@ -361,7 +361,7 @@ namespace WebUIBridge.Runtime.Layout
                             }
                         }
                     }
-                    else if (val == "left" || val == "justify")
+                    else if (val == "left" || val == "start" || val == "justify")
                     {
                         s.unityTextAlign = TextAnchor.MiddleLeft;
                         s.alignItems = Align.FlexStart;
@@ -374,6 +374,56 @@ namespace WebUIBridge.Runtime.Layout
                                 else if (c != null) c.style.alignItems = Align.FlexStart;
                             }
                         }
+                    }
+                    break;
+
+                case "text-align-last":
+                    if (val == "center")
+                    {
+                        if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    }
+                    else if (val == "right" || val == "end")
+                    {
+                        if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleRight;
+                    }
+                    else if (val == "left" || val == "start" || val == "justify")
+                    {
+                        if (ve is Label lTal) lTal.style.unityTextAlign = TextAnchor.MiddleLeft;
+                    }
+                    break;
+
+                case "vertical-align":
+                    if (val == "middle" || val == "central")
+                    {
+                        s.alignSelf = Align.Center;
+                    }
+                    else if (val == "top" || val == "text-top")
+                    {
+                        s.alignSelf = Align.FlexStart;
+                    }
+                    else if (val == "bottom" || val == "text-bottom")
+                    {
+                        s.alignSelf = Align.FlexEnd;
+                    }
+                    break;
+
+                case "direction":
+                    if (val == "rtl")
+                    {
+                        s.flexDirection = FlexDirection.RowReverse;
+                        s.unityTextAlign = TextAnchor.MiddleRight;
+                        if (ve is Label lDir) lDir.style.unityTextAlign = TextAnchor.MiddleRight;
+                    }
+                    else if (val == "ltr")
+                    {
+                        s.flexDirection = FlexDirection.Row;
+                    }
+                    break;
+
+                case "unicode-bidi":
+                    if (val == "bidi-override" || val == "isolate-override")
+                    {
+                        if (ve is Label lBidi) lBidi.style.whiteSpace = WhiteSpace.Normal;
                     }
                     break;
 
