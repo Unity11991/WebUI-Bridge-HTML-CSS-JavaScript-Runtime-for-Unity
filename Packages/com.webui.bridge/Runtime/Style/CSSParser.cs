@@ -65,6 +65,18 @@ namespace WebUIBridge.Runtime.Style
 
                 string selectorsText = cleanCss.Substring(pos, openBrace - pos).Trim();
 
+                if (selectorsText.StartsWith("@font-face", StringComparison.OrdinalIgnoreCase))
+                {
+                    int fontFaceEnd = FindMatchingCloseBrace(cleanCss, openBrace);
+                    if (fontFaceEnd == -1) fontFaceEnd = len;
+
+                    string fontFaceBlock = cleanCss.Substring(pos, fontFaceEnd - pos + 1).Trim();
+                    pos = fontFaceEnd + 1;
+
+                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.ParseFontCssAndLoad(fontFaceBlock);
+                    continue;
+                }
+
                 if (selectorsText.StartsWith("@font-palette-values", StringComparison.OrdinalIgnoreCase))
                 {
                     string paletteName = selectorsText.Substring(20).Trim();

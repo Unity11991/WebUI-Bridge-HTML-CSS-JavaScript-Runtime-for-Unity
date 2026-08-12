@@ -13,11 +13,14 @@ namespace WebUIBridge.Runtime.Fonts
         private static readonly Dictionary<string, Font> _fontCache = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
         public static WebUIFontFaceSet DocumentFonts { get; } = new WebUIFontFaceSet();
 
+        public static event Action<string, Font>? OnFontLoaded;
+
         public static void RegisterCustomFont(string fontFamilyName, Font font)
         {
             if (string.IsNullOrWhiteSpace(fontFamilyName) || font == null) return;
             string cleanName = ExtractPrimaryFontName(fontFamilyName);
             _fontCache[cleanName] = font;
+            OnFontLoaded?.Invoke(cleanName, font);
         }
 
         private static readonly Dictionary<string, string> _fontAliasMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -289,7 +292,7 @@ namespace WebUIBridge.Runtime.Fonts
             {
                 string block = match.Groups[1].Value;
                 var familyMatch = Regex.Match(block, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;", RegexOptions.IgnoreCase);
-                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^\s""'\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?([^'""]+?)['""]?\s*\)", RegexOptions.IgnoreCase);
 
                 if (familyMatch.Success)
                 {

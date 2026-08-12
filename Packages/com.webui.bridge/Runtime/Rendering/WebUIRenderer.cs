@@ -65,6 +65,14 @@ namespace WebUIBridge.Runtime.Rendering
                 rootVe.style.width = Length.Percent(100);
                 rootVe.style.minHeight = Length.Percent(100);
                 rootVe.style.flexGrow = 1;
+
+                WebUIBridge.Runtime.Fonts.WebUIFontEngine.OnFontLoaded += (family, loadedFont) =>
+                {
+                    if (rootVe != null && loadedFont != null)
+                    {
+                        WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyFontToElementAndChildren(rootVe, loadedFont);
+                    }
+                };
             }
 
             var scrollView = new ScrollView(ScrollViewMode.Vertical);
