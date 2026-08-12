@@ -567,8 +567,7 @@ namespace WebUIBridge.Runtime.Layout
                         s.textShadow = ts;
                         if (ve != null)
                         {
-                            ve.style.textShadow = ts;
-                            SetStyleOnChildren(ve, c => c.style.textShadow = ts);
+                            ApplyTextShadowToElement(ve, ts);
                         }
                     }
                     break;
@@ -1856,6 +1855,112 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             return true;
+        }
+
+        public static void ApplyTextShadowToElement(VisualElement ve, TextShadow ts)
+        {
+            if (ve == null) return;
+
+            RemoveExistingSoftShadows(ve);
+
+            if (ts.blurRadius <= 0f)
+            {
+                ve.style.textShadow = ts;
+                SetStyleOnChildren(ve, c => c.style.textShadow = ts);
+                return;
+            }
+
+            ve.style.textShadow = default;
+            SetStyleOnChildren(ve, c => c.style.textShadow = default);
+
+            if (ve is Label label)
+            {
+                CreateSoftTextShadowForLabel(label, ts);
+            }
+            else
+            {
+                foreach (var child in ve.Children())
+                {
+                    if (child is Label childLabel)
+                    {
+                        CreateSoftTextShadowForLabel(childLabel, ts);
+                    }
+                }
+            }
+        }
+
+        private static void RemoveExistingSoftShadows(VisualElement ve)
+        {
+            if (ve == null || ve.parent == null) return;
+            var parent = ve.parent;
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                var child = parent.ElementAt(i);
+                if (child != null && child.name == "__webui_text_shadow__")
+                {
+                    parent.RemoveAt(i);
+                }
+            }
+        }
+
+        private static void CreateSoftTextShadowForLabel(Label label, TextShadow ts)
+        {
+            if (label == null || string.IsNullOrEmpty(label.text)) return;
+
+            float blur = ts.blurRadius;
+            float ox = ts.offset.x;
+            float oy = ts.offset.y;
+            Color baseColor = ts.color;
+
+            int rings = blur > 15f ? 3 : 2;
+            float stepR = blur / rings;
+
+            var offsets = new System.Collections.Generic.List<(Vector2 offset, float alphaMultiplier)>();
+            offsets.Add((new Vector2(ox, oy), 0.30f));
+
+            for (int r = 1; r <= rings; r++)
+            {
+                float radius = r * stepR * 0.6f;
+                float alpha = 0.20f / r;
+
+                offsets.Add((new Vector2(ox + radius, oy), alpha));
+                offsets.Add((new Vector2(ox - radius, oy), alpha));
+                offsets.Add((new Vector2(ox, oy + radius), alpha));
+                offsets.Add((new Vector2(ox, oy - radius), alpha));
+                offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+                offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+            }
+
+            VisualElement? parent = label.parent;
+            if (parent == null) return;
+
+            int labelIndex = parent.IndexOf(label);
+            var shadowGroup = new VisualElement();
+            shadowGroup.name = "__webui_text_shadow__";
+            shadowGroup.style.position = Position.Absolute;
+            shadowGroup.style.left = label.style.left;
+            shadowGroup.style.top = label.style.top;
+            shadowGroup.pickingMode = PickingMode.Ignore;
+
+            foreach (var (off, alphaMult) in offsets)
+            {
+                var shadowLabel = new Label(label.text);
+                shadowLabel.style.position = Position.Absolute;
+                shadowLabel.style.left = off.x;
+                shadowLabel.style.top = off.y;
+                if (label.style.fontSize.keyword == StyleKeyword.Undefined) shadowLabel.style.fontSize = label.style.fontSize;
+                if (label.style.unityFont.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFont = label.style.unityFont;
+                if (label.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFontStyleAndWeight = label.style.unityFontStyleAndWeight;
+                if (label.style.unityTextAlign.keyword == StyleKeyword.Undefined) shadowLabel.style.unityTextAlign = label.style.unityTextAlign;
+
+                Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * alphaMult);
+                shadowLabel.style.color = c;
+                shadowGroup.Add(shadowLabel);
+            }
+
+            parent.Insert(labelIndex, shadowGroup);
         }
 
         public void Dispose()
