@@ -11,6 +11,15 @@ namespace WebUIBridge.Runtime.Fonts
     public static class WebUIFontEngine
     {
         private static readonly Dictionary<string, Font> _fontCache = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
+        public static WebUIFontFaceSet DocumentFonts { get; } = new WebUIFontFaceSet();
+
+        public static void RegisterCustomFont(string fontFamilyName, Font font)
+        {
+            if (string.IsNullOrWhiteSpace(fontFamilyName) || font == null) return;
+            string cleanName = ExtractPrimaryFontName(fontFamilyName);
+            _fontCache[cleanName] = font;
+        }
+
         private static readonly Dictionary<string, string> _fontAliasMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "courier", "Courier New" },
@@ -261,6 +270,9 @@ namespace WebUIBridge.Runtime.Fonts
 
                     if (!string.IsNullOrEmpty(family) && !family.StartsWith("var(") && family != "inherit" && family != "initial")
                     {
+                        var face = new WebUIFontFace(family, !string.IsNullOrEmpty(url) ? $"url('{url}')" : "");
+                        DocumentFonts.add(face);
+
                         if (!string.IsNullOrEmpty(url))
                         {
                             LoadFontFromUrl(family, url, loadedFont =>

@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using Jint;
 using Jint.Native;
+using UnityEngine;
 using WebUIBridge.Runtime.DOM;
 using WebUIBridge.Runtime.Events;
+using WebUIBridge.Runtime.Layout;
 using WebUIBridge.Runtime.WebAPIs;
 
 namespace WebUIBridge.Runtime.JavaScript
@@ -658,6 +660,164 @@ namespace WebUIBridge.Runtime.JavaScript
             // Bind Web Workers (Worker)
             _engine.SetValue("__createWorker", new Func<string, WorkerJSProxy>(scriptUrl => new WorkerJSProxy(_engine, scriptUrl)));
             _engine.Execute("window.Worker = function(url) { return __createWorker(url); };");
+
+            // Bind CSS Font Loading API (FontFace, FontFaceSet, document.fonts, FontFaceSetLoadEvent)
+            var fontFaceSet = WebUIBridge.Runtime.Fonts.WebUIFontEngine.DocumentFonts;
+            _engine.SetValue("__nativeFontFaceSet", fontFaceSet);
+            _engine.SetValue("__createNativeFontFace", new Func<string, string, object, WebUIBridge.Runtime.Fonts.WebUIFontFace>((fam, src, desc) => new WebUIBridge.Runtime.Fonts.WebUIFontFace(fam, src, desc)));
+
+            _engine.SetValue("__applyFontToDocument", new Action<string>(family =>
+            {
+                if (string.IsNullOrWhiteSpace(family)) return;
+                UnityEngine.Font? loadedFont = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetFont(family);
+                if (loadedFont == null) return;
+
+                var allElements = _document.QuerySelectorAll("*");
+                foreach (var elem in allElements)
+                {
+                    if (elem.BoundVisualElement is UnityEngine.UIElements.VisualElement boundVE)
+                    {
+                        WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyFontToElementAndChildren(boundVE, loadedFont);
+                    }
+                }
+            }));
+
+            _engine.Execute(@"
+                (function() {
+                    function FontFace(family, source, descriptors) {
+                        this._native = __createNativeFontFace(family, source, descriptors || {});
+                        this.family = this._native.family;
+                        this.style = this._native.style;
+                        this.weight = this._native.weight;
+                        this.stretch = this._native.stretch;
+                        this.unicodeRange = this._native.unicodeRange;
+                        this.variant = this._native.variant;
+                        this.featureSettings = this._native.featureSettings;
+                        this.variationSettings = this._native.variationSettings;
+                        this.display = this._native.display;
+                        this.ascentOverride = this._native.ascentOverride;
+                        this.descentOverride = this._native.descentOverride;
+                        this.lineGapOverride = this._native.lineGapOverride;
+                    }
+
+                    Object.defineProperty(FontFace.prototype, 'status', {
+                        get: function() { return this._native.status; }
+                    });
+
+                    FontFace.prototype.load = function() {
+                        var self = this;
+                        return new Promise(function(resolve, reject) {
+                            try {
+                                self._native.LoadAsync();
+                                var checkInterval = setInterval(function() {
+                                    if (self._native.status === 'loaded') {
+                                        clearInterval(checkInterval);
+                                        if (typeof __applyFontToDocument === 'function') {
+                                            __applyFontToDocument(self.family);
+                                        }
+                                        resolve(self);
+                                    } else if (self._native.status === 'error') {
+                                        clearInterval(checkInterval);
+                                        reject(new Error('Failed to load font ' + self.family));
+                                    }
+                                }, 50);
+                            } catch(e) {
+                                reject(e);
+                            }
+                        });
+                    };
+
+                    window.FontFace = FontFace;
+
+                    function FontFaceSetLoadEvent(type, eventInitDict) {
+                        this.type = type;
+                        this.fontfaces = (eventInitDict && eventInitDict.fontfaces) ? eventInitDict.fontfaces : [];
+                    }
+                    window.FontFaceSetLoadEvent = FontFaceSetLoadEvent;
+
+                    function FontFaceSetProxy(nativeSet) {
+                        this._native = nativeSet;
+                    }
+
+                    Object.defineProperty(FontFaceSetProxy.prototype, 'status', {
+                        get: function() { return this._native.status; }
+                    });
+
+                    Object.defineProperty(FontFaceSetProxy.prototype, 'size', {
+                        get: function() { return this._native.size; }
+                    });
+
+                    Object.defineProperty(FontFaceSetProxy.prototype, 'ready', {
+                        get: function() {
+                            var self = this;
+                            return new Promise(function(resolve) {
+                                var checkInterval = setInterval(function() {
+                                    if (self._native.status === 'loaded') {
+                                        clearInterval(checkInterval);
+                                        resolve(self);
+                                    }
+                                }, 50);
+                            });
+                        }
+                    });
+
+                    FontFaceSetProxy.prototype.add = function(fontFace) {
+                        if (fontFace && fontFace._native) {
+                            this._native.add(fontFace._native);
+                        }
+                        return this;
+                    };
+
+                    FontFaceSetProxy.prototype.delete = function(fontFace) {
+                        if (fontFace && fontFace._native) {
+                            return this._native.delete(fontFace._native);
+                        }
+                        return false;
+                    };
+
+                    FontFaceSetProxy.prototype.clear = function() {
+                        this._native.clear();
+                    };
+
+                    FontFaceSetProxy.prototype.has = function(fontFace) {
+                        if (fontFace && fontFace._native) {
+                            return this._native.has(fontFace._native);
+                        }
+                        return false;
+                    };
+
+                    FontFaceSetProxy.prototype.check = function(fontSpec, text) {
+                        return this._native.check(fontSpec, text || '');
+                    };
+
+                    FontFaceSetProxy.prototype.load = function(fontSpec, text) {
+                        var self = this;
+                        return new Promise(function(resolve, reject) {
+                            try {
+                                self._native.load(fontSpec, text || '');
+                                var checkInterval = setInterval(function() {
+                                    if (self._native.status === 'loaded') {
+                                        clearInterval(checkInterval);
+                                        resolve([]);
+                                    }
+                                }, 50);
+                            } catch(e) {
+                                reject(e);
+                            }
+                        });
+                    };
+
+                    FontFaceSetProxy.prototype.addEventListener = function(type, listener) {
+                        if (this._native && listener) {
+                            this._native.addEventListener(type, listener);
+                        }
+                    };
+
+                    window.FontFaceSet = FontFaceSetProxy;
+                    var docFonts = new FontFaceSetProxy(__nativeFontFaceSet);
+                    document.fonts = docFonts;
+                })();
+            ");
 
             var allElements = _document.QuerySelectorAll("*");
             foreach (var el in allElements)

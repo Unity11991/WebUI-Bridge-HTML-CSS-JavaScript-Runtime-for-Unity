@@ -345,7 +345,6 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h6":
                     var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    heading.style.color = Color.black;
                     heading.style.marginBottom = 6;
                     if (tag == "h1") heading.style.fontSize = 24;
                     else if (tag == "h2") heading.style.fontSize = 20;
