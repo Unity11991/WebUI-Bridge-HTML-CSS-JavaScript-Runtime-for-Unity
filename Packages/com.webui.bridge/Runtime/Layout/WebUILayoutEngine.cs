@@ -431,6 +431,7 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-decoration":
                     if (ve != null)
                     {
+                        s.alignSelf = Align.FlexStart;
                         ParseTextDecorationShorthand(val, out string decLine, out string decColStr, out string decStyleStr, out string decThickStr);
                         if (string.IsNullOrEmpty(decLine)) decLine = val;
 
@@ -480,6 +481,7 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-decoration-line":
                     if (ve != null)
                     {
+                        s.alignSelf = Align.FlexStart;
                         Color decCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
                         if (val.Contains("overline"))
                         {
@@ -519,6 +521,7 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-decoration-style":
                     if (ve != null)
                     {
+                        s.alignSelf = Align.FlexStart;
                         if (s.borderTopWidth.value > 0) ApplyBorderStyle(s, "top", val, ve);
                         if (s.borderBottomWidth.value > 0) ApplyBorderStyle(s, "bottom", val, ve);
                         else ApplyBorderStyle(s, "bottom", val, ve);

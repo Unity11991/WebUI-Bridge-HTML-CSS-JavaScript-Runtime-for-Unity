@@ -36,7 +36,7 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (string.IsNullOrEmpty(st)) return false;
             st = st.ToLowerInvariant().Trim();
-            return st == "dotted" || st == "dashed" || st == "double" ||
+            return st == "dotted" || st == "dashed" || st == "double" || st == "wavy" ||
                    st == "groove" || st == "ridge" || st == "inset" || st == "outset";
         }
     }
@@ -204,6 +204,30 @@ namespace WebUIBridge.Runtime.Rendering
                 painter.BeginPath();
                 painter.MoveTo(p1Inner);
                 painter.LineTo(p2Inner);
+                painter.Stroke();
+            }
+            else if (style == "wavy")
+            {
+                float waveWidth = Mathf.Max(width * 2f, 4f);
+                float waveHeight = Mathf.Max(width * 1.5f, 3f);
+                Vector2 normal = new Vector2(-dir.y, dir.x);
+
+                painter.strokeColor = color;
+                painter.lineWidth = width;
+                painter.lineCap = LineCap.Round;
+                painter.BeginPath();
+                painter.MoveTo(start);
+
+                bool up = true;
+                for (float d = 0; d < totalLen; d += waveWidth)
+                {
+                    float nextD = Mathf.Min(d + waveWidth, totalLen);
+                    Vector2 midPoint = start + dir * ((d + nextD) * 0.5f) + normal * (up ? waveHeight : -waveHeight);
+                    Vector2 endPoint = start + dir * nextD;
+                    painter.LineTo(midPoint);
+                    painter.LineTo(endPoint);
+                    up = !up;
+                }
                 painter.Stroke();
             }
             else // solid
