@@ -36,41 +36,23 @@ namespace WebUIBridge.Runtime.Style
             return clean;
         }
 
-        public static string ExtractAndStripImports(string css, out List<string> importedUrls)
-        {
-            importedUrls = new List<string>();
-            if (string.IsNullOrWhiteSpace(css)) return string.Empty;
-
-            var matches = Regex.Matches(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])([^;]*);", RegexOptions.IgnoreCase);
-            foreach (Match m in matches)
-            {
-                string url = "";
-                if (m.Groups[1].Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value))
-                {
-                    url = m.Groups[1].Value;
-                }
-                else if (m.Groups[2].Success && !string.IsNullOrWhiteSpace(m.Groups[2].Value))
-                {
-                    url = m.Groups[2].Value;
-                }
-
-                url = url.Trim('\'', '"', ' ');
-                if (!string.IsNullOrEmpty(url))
-                {
-                    importedUrls.Add(url);
-                }
-            }
-
-            return Regex.Replace(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])([^;]*);", "", RegexOptions.IgnoreCase);
-        }
-
         public static CSSParseResult ParseFullStylesheet(string cssSource)
         {
             var result = new CSSParseResult();
             if (string.IsNullOrWhiteSpace(cssSource)) return result;
 
             string cleanCss = StripCssComments(cssSource);
-            cleanCss = ExtractAndStripImports(cleanCss, out _);
+
+            // Handle @import statements
+            var importMatches = Regex.Matches(cleanCss, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""]);?", RegexOptions.IgnoreCase);
+            foreach (Match m in importMatches)
+            {
+                string importUrl = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+                if (!string.IsNullOrEmpty(importUrl))
+                {
+                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl);
+                }
+            }
 
             int pos = 0;
             int len = cleanCss.Length;
@@ -83,15 +65,12 @@ namespace WebUIBridge.Runtime.Style
 
                 string selectorsText = cleanCss.Substring(pos, openBrace - pos).Trim();
 
-                if (selectorsText.StartsWith("@font-palette-values", StringComparison.OrdinalIgnoreCase) ||
-                    selectorsText.StartsWith("@font-face", StringComparison.OrdinalIgnoreCase) ||
-                    selectorsText.StartsWith("@property", StringComparison.OrdinalIgnoreCase) ||
-                    selectorsText.StartsWith("@supports", StringComparison.OrdinalIgnoreCase) ||
-                    selectorsText.StartsWith("@layer", StringComparison.OrdinalIgnoreCase))
+                if (selectorsText.StartsWith("@font-palette-values", StringComparison.OrdinalIgnoreCase))
                 {
-                    int blockEnd = FindMatchingCloseBrace(cleanCss, openBrace);
-                    if (blockEnd == -1) blockEnd = len;
-                    pos = blockEnd + 1;
+                    string paletteName = selectorsText.Substring(20).Trim();
+                    int paletteEnd = FindMatchingCloseBrace(cleanCss, openBrace);
+                    if (paletteEnd == -1) paletteEnd = len;
+                    pos = paletteEnd + 1;
                     continue;
                 }
 

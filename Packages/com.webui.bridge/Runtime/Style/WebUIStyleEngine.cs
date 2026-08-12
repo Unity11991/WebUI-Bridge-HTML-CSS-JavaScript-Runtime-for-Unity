@@ -21,19 +21,6 @@ namespace WebUIBridge.Runtime.Style
         public void ParseStyleSheet(string cssSource)
         {
             if (string.IsNullOrWhiteSpace(cssSource)) return;
-
-            CSSParser.ExtractAndStripImports(cssSource, out List<string> importedUrls);
-            foreach (var url in importedUrls)
-            {
-                if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
-                {
-                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
-                    {
-                        IsDirty = true;
-                    });
-                }
-            }
-
             var parsed = CSSParser.ParseFullStylesheet(cssSource);
             int baseOrder = _rules.Count;
             foreach (var rule in parsed.Rules)
@@ -44,6 +31,44 @@ namespace WebUIBridge.Runtime.Style
             foreach (var kvp in parsed.Keyframes)
             {
                 _keyframes[kvp.Key] = kvp.Value;
+            }
+
+            if (cssSource.Contains("@import"))
+            {
+                string[] lines = cssSource.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                foreach (var line in lines)
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.StartsWith("@import", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int openUrl = trimmed.IndexOf("url(", StringComparison.OrdinalIgnoreCase);
+                        string url = "";
+                        if (openUrl >= 0)
+                        {
+                            int closeUrl = trimmed.IndexOf(')', openUrl);
+                            if (closeUrl > openUrl)
+                            {
+                                url = trimmed.Substring(openUrl + 4, closeUrl - openUrl - 4).Trim('\'', '"', ' ');
+                            }
+                        }
+                        else
+                        {
+                            int spaceIdx = trimmed.IndexOf(' ');
+                            if (spaceIdx > 0)
+                            {
+                                url = trimmed.Substring(spaceIdx).Trim('\'', '"', ' ');
+                            }
+                        }
+
+                        if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
+                            {
+                                IsDirty = true;
+                            });
+                        }
+                    }
+                }
             }
 
             IsDirty = true;

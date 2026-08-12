@@ -341,6 +341,24 @@ namespace WebUIBridge.Runtime.Layout
                     }
                     break;
 
+                case "font-palette":
+                    if (ve != null && !string.IsNullOrWhiteSpace(val))
+                    {
+                        if (val.Contains("blue") || val == "2")
+                        {
+                            SetColorOnVisualElementAndChildren(ve, new Color(0.25f, 0.77f, 1.0f));
+                        }
+                        else if (val.Contains("grey") || val.Contains("gray") || val == "3")
+                        {
+                            SetColorOnVisualElementAndChildren(ve, new Color(0.6f, 0.65f, 0.75f));
+                        }
+                        else if (ParseColor(val, out Color palCol))
+                        {
+                            SetColorOnVisualElementAndChildren(ve, palCol);
+                        }
+                    }
+                    break;
+
                 case "font-variant-alternates":
                 case "font-variant-east-asian":
                 case "font-variant-emoji":
@@ -352,7 +370,6 @@ namespace WebUIBridge.Runtime.Layout
                 case "font-kerning":
                 case "font-language-override":
                 case "font-optical-sizing":
-                case "font-palette":
                 case "font-size-adjust":
                 case "font-synthesis":
                 case "font-synthesis-position":
@@ -826,18 +843,9 @@ namespace WebUIBridge.Runtime.Layout
                     return true;
                 }
             }
-            else if (clean.EndsWith("rem") || clean.EndsWith("em"))
+            else if (clean.EndsWith("px") || clean.EndsWith("pt") || clean.EndsWith("em") || clean.EndsWith("rem"))
             {
-                string numStr = clean.Replace("rem", "").Replace("em", "").Trim();
-                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float emVal))
-                {
-                    length = emVal * 16f;
-                    return true;
-                }
-            }
-            else if (clean.EndsWith("px") || clean.EndsWith("pt"))
-            {
-                string numStr = clean.Replace("px", "").Replace("pt", "").Trim();
+                string numStr = clean.Replace("px", "").Replace("pt", "").Replace("em", "").Replace("rem", "").Trim();
                 if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float px))
                 {
                     length = px;
