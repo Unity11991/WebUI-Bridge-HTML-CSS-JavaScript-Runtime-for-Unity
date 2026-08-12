@@ -1299,8 +1299,8 @@ namespace WebUIBridge.Runtime.Layout
                 if (c is Label childL) childL.style.color = finalPrimary;
             });
 
-            string shadowCss = $"2px 2px 0px {ToRgbaString(finalSide)}, 4px 4px 0px {ToRgbaString(finalSide)}, 6px 6px 0px {ToRgbaString(finalShadow)}";
-            ApplyTextShadowToElement(ve, shadowCss);
+            string shadowCss = $"2px 2px 0px {ToRgbaString(finalSide)}";
+            ApplySingleProperty("text-shadow", shadowCss, ve);
         }
 
         private static string ToRgbaString(Color c)
