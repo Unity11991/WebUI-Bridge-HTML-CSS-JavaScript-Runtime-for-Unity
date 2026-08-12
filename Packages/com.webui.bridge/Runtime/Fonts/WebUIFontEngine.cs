@@ -203,6 +203,7 @@ namespace WebUIBridge.Runtime.Fonts
                             Font fontFromFile = new Font(fontFilePath);
                             if (fontFromFile != null)
                             {
+                                fontFromFile.name = cleanName;
                                 RegisterCustomFont(cleanName, fontFromFile);
                                 callback?.Invoke(fontFromFile);
                                 return;
