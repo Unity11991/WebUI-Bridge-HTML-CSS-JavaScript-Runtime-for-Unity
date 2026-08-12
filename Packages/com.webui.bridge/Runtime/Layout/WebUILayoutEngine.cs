@@ -1205,23 +1205,15 @@ namespace WebUIBridge.Runtime.Layout
         public static void ApplyFontToElementAndChildren(VisualElement ve, Font font)
         {
             if (ve == null || font == null) return;
-
+            var fontDef = FontDefinition.FromFont(font);
             ve.style.unityFont = font;
-            var fontDef = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetOrCreateFontDefinition(font);
-            if (fontDef.font != null || fontDef.fontAsset != null)
-            {
-                ve.style.unityFontDefinition = fontDef;
-            }
-
+            ve.style.unityFontDefinition = fontDef;
             ve.MarkDirtyRepaint();
 
             SetStyleOnChildren(ve, c =>
             {
                 c.style.unityFont = font;
-                if (fontDef.font != null || fontDef.fontAsset != null)
-                {
-                    c.style.unityFontDefinition = fontDef;
-                }
+                c.style.unityFontDefinition = fontDef;
                 c.MarkDirtyRepaint();
             });
         }

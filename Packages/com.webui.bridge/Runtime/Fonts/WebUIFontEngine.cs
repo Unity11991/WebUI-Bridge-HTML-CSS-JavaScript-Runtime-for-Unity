@@ -5,7 +5,6 @@ using System.IO;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.UIElements;
 
 namespace WebUIBridge.Runtime.Fonts
 {
@@ -121,62 +120,6 @@ namespace WebUIBridge.Runtime.Fonts
             });
         }
 
-        public static FontDefinition GetOrCreateFontDefinition(Font font)
-        {
-            if (font == null)
-            {
-                Font? defaultFont = GetDefaultBuiltinFont();
-                if (defaultFont != null) return FontDefinition.FromFont(defaultFont);
-                return default;
-            }
-
-            try
-            {
-                var fontAsset = UnityEngine.TextCore.Text.FontAsset.CreateFontAsset(font);
-                if (fontAsset != null)
-                {
-                    return FontDefinition.FromSDFFont(fontAsset);
-                }
-            }
-            catch { }
-
-            try
-            {
-                var tmpType = Type.GetType("TMPro.TMP_FontAsset, Unity.TextMeshPro");
-                if (tmpType != null)
-                {
-                    var createMethod = tmpType.GetMethod("CreateFontAsset", new[] { typeof(Font) });
-                    if (createMethod != null)
-                    {
-                        var tmpAsset = createMethod.Invoke(null, new object[] { font });
-                        if (tmpAsset != null)
-                        {
-                            return FontDefinition.FromFont(font);
-                        }
-                    }
-                }
-            }
-            catch { }
-
-            try
-            {
-                var fontDef = FontDefinition.FromFont(font);
-                if (fontDef.font != null || fontDef.fontAsset != null)
-                {
-                    return fontDef;
-                }
-            }
-            catch { }
-
-            Font? fallback = GetDefaultBuiltinFont();
-            if (fallback != null)
-            {
-                try { return FontDefinition.FromFont(fallback); } catch { }
-            }
-
-            return default;
-        }
-
         public static Font? GetDefaultBuiltinFont()
         {
             if (_fontCache.TryGetValue("Default", out var cachedDefault) && cachedDefault != null)
@@ -222,7 +165,7 @@ namespace WebUIBridge.Runtime.Fonts
                 fontUrl = "https://" + fontUrl.Substring(7);
             }
 
-            if (fontUrl.Contains("w3.org"))
+            if (fontUrl.Contains("w3.org") || (!fontUrl.Contains("fonts.gstatic.com") && !fontUrl.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)))
             {
                 callback?.Invoke(GetFont(cleanName));
                 return;
@@ -260,8 +203,8 @@ namespace WebUIBridge.Runtime.Fonts
                             Font fontFromFile = new Font(fontFilePath);
                             if (fontFromFile != null)
                             {
-                                fontFromFile.name = cleanName;
-                                RegisterCustomFont(cleanName, fontFromFile);
+                                _fontCache[cleanName] = fontFromFile;
+                                OnFontLoaded?.Invoke(cleanName, fontFromFile);
                                 callback?.Invoke(fontFromFile);
                                 return;
                             }
@@ -322,7 +265,7 @@ namespace WebUIBridge.Runtime.Fonts
             {
                 string block = match.Groups[1].Value;
                 var familyMatch = Regex.Match(block, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;", RegexOptions.IgnoreCase);
-                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^'"";\)\s]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^\s""'\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
 
                 if (familyMatch.Success)
                 {

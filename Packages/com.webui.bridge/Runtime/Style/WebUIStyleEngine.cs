@@ -21,6 +21,19 @@ namespace WebUIBridge.Runtime.Style
         public void ParseStyleSheet(string cssSource)
         {
             if (string.IsNullOrWhiteSpace(cssSource)) return;
+
+            CSSParser.ExtractAndStripImports(cssSource, out List<string> importedUrls);
+            foreach (var url in importedUrls)
+            {
+                if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                {
+                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
+                    {
+                        IsDirty = true;
+                    });
+                }
+            }
+
             var parsed = CSSParser.ParseFullStylesheet(cssSource);
             int baseOrder = _rules.Count;
             foreach (var rule in parsed.Rules)
@@ -31,17 +44,6 @@ namespace WebUIBridge.Runtime.Style
             foreach (var kvp in parsed.Keyframes)
             {
                 _keyframes[kvp.Key] = kvp.Value;
-            }
-
-            foreach (var importUrl in parsed.Imports)
-            {
-                if (!string.IsNullOrEmpty(importUrl) && (importUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || importUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
-                {
-                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl, loadedFonts =>
-                    {
-                        IsDirty = true;
-                    });
-                }
             }
 
             IsDirty = true;

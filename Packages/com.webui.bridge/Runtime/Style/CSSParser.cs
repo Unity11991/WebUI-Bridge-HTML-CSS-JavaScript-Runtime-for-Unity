@@ -8,7 +8,6 @@ namespace WebUIBridge.Runtime.Style
     public class CSSParseResult
     {
         public List<CSSRule> Rules { get; } = new List<CSSRule>();
-        public List<string> Imports { get; } = new List<string>();
         public Dictionary<string, KeyframeAnimation> Keyframes { get; } = new Dictionary<string, KeyframeAnimation>(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -37,23 +36,32 @@ namespace WebUIBridge.Runtime.Style
             return clean;
         }
 
+        public static string ExtractAndStripImports(string css, out List<string> importedUrls)
+        {
+            importedUrls = new List<string>();
+            if (string.IsNullOrWhiteSpace(css)) return string.Empty;
+
+            var matches = Regex.Matches(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])\s*([^;]*);", RegexOptions.IgnoreCase);
+            foreach (Match m in matches)
+            {
+                string url = m.Groups[1].Success && !string.IsNullOrEmpty(m.Groups[1].Value) ? m.Groups[1].Value : m.Groups[2].Value;
+                url = url.Trim('\'', '"', ' ');
+                if (!string.IsNullOrEmpty(url))
+                {
+                    importedUrls.Add(url);
+                }
+            }
+
+            return Regex.Replace(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])\s*([^;]*);", "", RegexOptions.IgnoreCase);
+        }
+
         public static CSSParseResult ParseFullStylesheet(string cssSource)
         {
             var result = new CSSParseResult();
             if (string.IsNullOrWhiteSpace(cssSource)) return result;
 
             string cleanCss = StripCssComments(cssSource);
-
-            // Detect @import rules (e.g. @import "https://..." or @import url(...))
-            var importMatches = Regex.Matches(cleanCss, @"@import\s+(?:url\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""]);?", RegexOptions.IgnoreCase);
-            foreach (Match m in importMatches)
-            {
-                string url = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-                if (!string.IsNullOrWhiteSpace(url) && !result.Imports.Contains(url.Trim()))
-                {
-                    result.Imports.Add(url.Trim());
-                }
-            }
+            cleanCss = ExtractAndStripImports(cleanCss, out _);
 
             int pos = 0;
             int len = cleanCss.Length;
@@ -65,6 +73,18 @@ namespace WebUIBridge.Runtime.Style
                 if (openBrace == -1) break;
 
                 string selectorsText = cleanCss.Substring(pos, openBrace - pos).Trim();
+
+                if (selectorsText.StartsWith("@font-palette-values", StringComparison.OrdinalIgnoreCase) ||
+                    selectorsText.StartsWith("@font-face", StringComparison.OrdinalIgnoreCase) ||
+                    selectorsText.StartsWith("@property", StringComparison.OrdinalIgnoreCase) ||
+                    selectorsText.StartsWith("@supports", StringComparison.OrdinalIgnoreCase) ||
+                    selectorsText.StartsWith("@layer", StringComparison.OrdinalIgnoreCase))
+                {
+                    int blockEnd = FindMatchingCloseBrace(cleanCss, openBrace);
+                    if (blockEnd == -1) blockEnd = len;
+                    pos = blockEnd + 1;
+                    continue;
+                }
 
                 if (selectorsText.StartsWith("@keyframes", StringComparison.OrdinalIgnoreCase))
                 {
