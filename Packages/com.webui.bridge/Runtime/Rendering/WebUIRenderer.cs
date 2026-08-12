@@ -273,7 +273,9 @@ namespace WebUIBridge.Runtime.Rendering
                 }
                 else
                 {
-                    var label = new Label(textNode.Data.Trim());
+                    string cleanText = System.Text.RegularExpressions.Regex.Replace(textNode.Data, @"[\r\n\t]+", " ");
+                    cleanText = System.Text.RegularExpressions.Regex.Replace(cleanText, @" {2,}", " ").Trim();
+                    var label = new Label(cleanText);
                     label.style.whiteSpace = WhiteSpace.Normal;
                     label.style.flexShrink = 1;
                     ve = label;
@@ -1235,14 +1237,31 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (elem == null) return string.Empty;
             var engine = styleEngine;
-            if (elem.ChildNodes.Count == 0) return WrapElementRichText(elem, elem.TextContent, engine);
+            string elemTag = elem.TagName.ToLowerInvariant();
+
+            if (elem.ChildNodes.Count == 0)
+            {
+                string text = elem.TextContent;
+                if (elemTag != "pre" && elemTag != "code")
+                {
+                    text = System.Text.RegularExpressions.Regex.Replace(text, @"[\r\n\t]+", " ");
+                    text = System.Text.RegularExpressions.Regex.Replace(text, @" {2,}", " ");
+                }
+                return WrapElementRichText(elem, text, engine);
+            }
 
             var sb = new System.Text.StringBuilder();
             foreach (var node in elem.ChildNodes)
             {
                 if (node is TextNode textNode)
                 {
-                    sb.Append(textNode.Data);
+                    string text = textNode.Data;
+                    if (elemTag != "pre" && elemTag != "code")
+                    {
+                        text = System.Text.RegularExpressions.Regex.Replace(text, @"[\r\n\t]+", " ");
+                        text = System.Text.RegularExpressions.Regex.Replace(text, @" {2,}", " ");
+                    }
+                    sb.Append(text);
                 }
                 else if (node is Element childElem)
                 {
@@ -1254,7 +1273,7 @@ namespace WebUIBridge.Runtime.Rendering
 
                     if (childTag == "br")
                     {
-                        sb.AppendLine();
+                        sb.Append("\n");
                     }
                     else
                     {
