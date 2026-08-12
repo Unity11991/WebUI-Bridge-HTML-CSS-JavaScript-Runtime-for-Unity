@@ -347,12 +347,15 @@ namespace WebUIBridge.Runtime.Layout
                 case "font-variant-ligatures":
                 case "font-variant-numeric":
                 case "font-variant-position":
+                case "font-palette":
+                    if (ve != null) ApplyFontPaletteToElement(ve, val);
+                    break;
+
                 case "font-feature-settings":
                 case "font-variation-settings":
                 case "font-kerning":
                 case "font-language-override":
                 case "font-optical-sizing":
-                case "font-palette":
                 case "font-size-adjust":
                 case "font-synthesis":
                 case "font-synthesis-position":
@@ -1266,6 +1269,46 @@ namespace WebUIBridge.Runtime.Layout
 
             ve.style.unityFontStyleAndWeight = fontStyle;
             SetStyleOnChildren(ve, c => c.style.unityFontStyleAndWeight = fontStyle);
+        }
+
+        public static void ApplyFontPaletteToElement(VisualElement ve, string paletteName, float lerpFactor = 0f, string? targetPaletteName = null)
+        {
+            if (ve == null || string.IsNullOrWhiteSpace(paletteName)) return;
+
+            var startDef = new WebUIBridge.Runtime.Style.FontPaletteDefinition { Name = paletteName };
+            startDef.GetPaletteColors(out Color pStart, out Color sStart, out Color shStart);
+
+            Color finalPrimary = pStart;
+            Color finalSide = sStart;
+            Color finalShadow = shStart;
+
+            if (!string.IsNullOrEmpty(targetPaletteName))
+            {
+                var targetDef = new WebUIBridge.Runtime.Style.FontPaletteDefinition { Name = targetPaletteName };
+                targetDef.GetPaletteColors(out Color pEnd, out Color sEnd, out Color shEnd);
+
+                finalPrimary = Color.Lerp(pStart, pEnd, lerpFactor);
+                finalSide = Color.Lerp(sStart, sEnd, lerpFactor);
+                finalShadow = Color.Lerp(shStart, shEnd, lerpFactor);
+            }
+
+            ve.style.color = finalPrimary;
+            if (ve is Label lbl) lbl.style.color = finalPrimary;
+            SetStyleOnChildren(ve, c => {
+                c.style.color = finalPrimary;
+                if (c is Label childL) childL.style.color = finalPrimary;
+            });
+
+            string shadowCss = $"2px 2px 0px {ToRgbaString(finalSide)}, 4px 4px 0px {ToRgbaString(finalSide)}, 6px 6px 0px {ToRgbaString(finalShadow)}";
+            ApplyTextShadowToElement(ve, shadowCss);
+        }
+
+        private static string ToRgbaString(Color c)
+        {
+            int r = Mathf.RoundToInt(c.r * 255);
+            int g = Mathf.RoundToInt(c.g * 255);
+            int b = Mathf.RoundToInt(c.b * 255);
+            return $"rgba({r},{g},{b},{c.a.ToString(CultureInfo.InvariantCulture)})";
         }
 
         private static void ApplyFontShorthand(string val, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)

@@ -3,88 +3,43 @@
 
 <head>
   <style>
-    body {
-      background-color: #121215;
-      color: #e0e0e5;
-      font-family: Arial, sans-serif;
-      padding: 20px;
+    @import "https://fonts.googleapis.com/css2?family=Nabla&display=swap";
+
+    @font-palette-values --blue-nabla {
+      font-family: "Nabla";
+      base-palette: 2;
+      /* this is Nabla's blue palette */
     }
 
-    h1 {
-      color: #76c7c0;
-      font-size: 24px;
+    @font-palette-values --grey-nabla {
+      font-family: "Nabla";
+      base-palette: 3;
+      /* this is Nabla's grey palette */
     }
 
-    .p1 {
-      font-family: "Times New Roman", Times, serif;
-      font-size: 16px;
+    @keyframes animate-palette {
+      from {
+        font-palette: --grey-nabla;
+      }
+
+      to {
+        font-palette: --blue-nabla;
+      }
     }
 
-    .p2 {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 16px;
-    }
-
-    .p3 {
-      font-family: "Courier New", Courier, monospace;
-      font-size: 16px;
-    }
-
-    .dynamic-font {
-      font-family: "CustomLoadedFont", sans-serif;
-      font-size: 18px;
-      color: #ffd700;
-      margin-top: 15px;
-    }
-
-    .status-box {
-      background-color: #1e1e24;
-      border: 1px solid #333340;
-      padding: 12px;
-      border-radius: 6px;
-      font-family: monospace;
-      margin-top: 20px;
+    p {
+      font-family: "Nabla", fantasy;
+      font-size: 5rem;
+      margin: 0;
+      text-align: center;
+      animation: animate-palette 4s infinite alternate linear;
     }
   </style>
 </head>
 
 <body>
 
-  <h1>CSS font-family & CSS Font Loading API</h1>
-  <p class="p1">This is a paragraph, shown in the Times New Roman font.</p>
-  <p class="p2">This is a paragraph, shown in the Arial font.</p>
-  <p class="p3">This is a paragraph, shown in the Lucida Console / Courier font.</p>
-
-  <div class="dynamic-font" id="dynamicText">
-    Dynamic Font Loading API: Loading font via JS FontFace...
-  </div>
-
-  <div style="font: italic bold 18px 'Times New Roman', serif; color: #ff79c6; margin-top: 15px;">
-    Formatted with font shorthand: italic bold 18px Times New Roman
-  </div>
-
-  <div style="font-variant: small-caps; color: #8be9fd; margin-top: 10px;">
-    Formatted with font-variant: small-caps
-  </div>
-
-  <div class="status-box" id="fontStatus">
-    document.fonts status: checking...
-  </div>
-
-  <script>
-    // Create new FontFace dynamically via CSS Font Loading API
-    var fontFace = new FontFace("CustomLoadedFont", "url('https://fonts.gstatic.com/s/pacifico/v22/F35C288XM26xm633880.ttf')");
-
-    document.fonts.add(fontFace);
-
-    fontFace.load().then(function (loadedFace) {
-      document.getElementById("dynamicText").textContent = "Dynamic Font Loaded Successfully via FontFace.load()!";
-      document.getElementById("fontStatus").textContent = "document.fonts.check('CustomLoadedFont'): " + document.fonts.check("CustomLoadedFont");
-    }).catch(function (err) {
-      document.getElementById("dynamicText").textContent = "Font load handled: using fallback font.";
-      document.getElementById("fontStatus").textContent = "document.fonts.status: " + document.fonts.status;
-    });
-  </script>
+  <p>color-palette<br />animation</p>
 
 </body>
 

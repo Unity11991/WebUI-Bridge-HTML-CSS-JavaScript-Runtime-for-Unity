@@ -169,6 +169,10 @@ namespace WebUIBridge.Runtime.Animation
         {
             switch (prop.ToLowerInvariant())
             {
+                case "font-palette":
+                    WebUILayoutEngine.ApplyFontPaletteToElement(ve, valA, factor, valB);
+                    break;
+
                 case "opacity":
                     if (float.TryParse(valA, NumberStyles.Float, CultureInfo.InvariantCulture, out float opA) &&
                         float.TryParse(valB, NumberStyles.Float, CultureInfo.InvariantCulture, out float opB))

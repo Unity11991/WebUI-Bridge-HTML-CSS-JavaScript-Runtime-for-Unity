@@ -8,10 +8,12 @@ namespace WebUIBridge.Runtime.Style
     {
         private readonly List<CSSRule> _rules = new List<CSSRule>();
         private readonly Dictionary<string, KeyframeAnimation> _keyframes = new Dictionary<string, KeyframeAnimation>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, FontPaletteDefinition> _fontPalettes = new Dictionary<string, FontPaletteDefinition>(StringComparer.OrdinalIgnoreCase);
 
         public bool IsDirty { get; private set; }
         public IReadOnlyList<CSSRule> Rules => _rules;
         public IReadOnlyDictionary<string, KeyframeAnimation> Keyframes => _keyframes;
+        public IReadOnlyDictionary<string, FontPaletteDefinition> FontPalettes => _fontPalettes;
 
         public void MarkDirty()
         {
@@ -31,6 +33,10 @@ namespace WebUIBridge.Runtime.Style
             foreach (var kvp in parsed.Keyframes)
             {
                 _keyframes[kvp.Key] = kvp.Value;
+            }
+            foreach (var kvp in parsed.FontPalettes)
+            {
+                _fontPalettes[kvp.Key] = kvp.Value;
             }
 
             if (cssSource.Contains("@import"))
