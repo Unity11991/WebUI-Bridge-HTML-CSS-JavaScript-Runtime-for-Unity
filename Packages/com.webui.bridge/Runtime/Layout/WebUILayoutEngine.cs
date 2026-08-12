@@ -608,13 +608,9 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "text-shadow":
-                    if (ParseTextShadow(val, out TextShadow ts, ve))
+                    if (ve != null && !string.IsNullOrWhiteSpace(val))
                     {
-                        s.textShadow = ts;
-                        if (ve != null)
-                        {
-                            ApplyTextShadowToElement(ve, ts);
-                        }
+                        ApplyTextShadowToElement(ve, val);
                     }
                     break;
 
@@ -1988,20 +1984,88 @@ namespace WebUIBridge.Runtime.Layout
 
         private static bool ParseTextShadow(string shadowStr, out TextShadow textShadow, VisualElement? ve = null)
         {
-            textShadow = new TextShadow();
-            if (string.IsNullOrWhiteSpace(shadowStr)) return false;
+            var list = ParseTextShadowList(shadowStr, ve);
+            if (list.Count > 0)
+            {
+                textShadow = list[0];
+                return true;
+            }
+            textShadow = default;
+            return false;
+        }
+
+        public static System.Collections.Generic.List<TextShadow> ParseTextShadowList(string shadowStr, VisualElement? ve = null)
+        {
+            var list = new System.Collections.Generic.List<TextShadow>();
+            if (string.IsNullOrWhiteSpace(shadowStr)) return list;
 
             string trimmed = shadowStr.Trim();
             if (trimmed.Equals("none", StringComparison.OrdinalIgnoreCase) ||
                 trimmed.Equals("initial", StringComparison.OrdinalIgnoreCase) ||
                 trimmed.Equals("unset", StringComparison.OrdinalIgnoreCase))
             {
-                textShadow = default;
-                return true;
+                return list;
             }
 
-            string firstShadow = trimmed.Split(',')[0].Trim();
-            var parts = TokenizeCssValue(firstShadow);
+            var shadowParts = SplitCssValueByCommas(trimmed);
+            float baseFontSize = GetEffectiveFontSize(ve);
+
+            foreach (var part in shadowParts)
+            {
+                if (ParseSingleTextShadow(part, baseFontSize, out TextShadow ts, ve))
+                {
+                    list.Add(ts);
+                }
+            }
+
+            return list;
+        }
+
+        private static float GetEffectiveFontSize(VisualElement? ve)
+        {
+            if (ve != null && ve.style.fontSize.keyword == StyleKeyword.Undefined)
+            {
+                var fs = ve.style.fontSize.value;
+                if (fs.value > 0f) return fs.value;
+            }
+            return 16f;
+        }
+
+        private static System.Collections.Generic.List<string> SplitCssValueByCommas(string input)
+        {
+            var result = new System.Collections.Generic.List<string>();
+            if (string.IsNullOrWhiteSpace(input)) return result;
+
+            int depth = 0;
+            int start = 0;
+            for (int i = 0; i < input.Length; i++)
+            {
+                char c = input[i];
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                else if (c == ',' && depth == 0)
+                {
+                    string sub = input.Substring(start, i - start).Trim();
+                    if (!string.IsNullOrEmpty(sub)) result.Add(sub);
+                    start = i + 1;
+                }
+            }
+
+            if (start < input.Length)
+            {
+                string sub = input.Substring(start).Trim();
+                if (!string.IsNullOrEmpty(sub)) result.Add(sub);
+            }
+
+            return result;
+        }
+
+        private static bool ParseSingleTextShadow(string shadowStr, float fontSize, out TextShadow textShadow, VisualElement? ve = null)
+        {
+            textShadow = new TextShadow();
+            if (string.IsNullOrWhiteSpace(shadowStr)) return false;
+
+            var parts = TokenizeCssValue(shadowStr);
             if (parts.Count < 2) return false;
 
             var lengthValues = new System.Collections.Generic.List<float>();
@@ -2023,30 +2087,51 @@ namespace WebUIBridge.Runtime.Layout
                     parsedColor = c;
                     colorFound = true;
                 }
-                else if (TryParseLength(token, out Length len))
+                else if (TryParseShadowLength(token, fontSize, out float lenVal))
                 {
-                    lengthValues.Add(len.value);
-                }
-                else if (TryParseFloat(token, out float fVal))
-                {
-                    lengthValues.Add(fVal);
+                    lengthValues.Add(lenVal);
                 }
             }
 
             if (lengthValues.Count < 2) return false;
 
             textShadow.offset = new Vector2(lengthValues[0], lengthValues[1]);
-            if (lengthValues.Count >= 3)
-            {
-                textShadow.blurRadius = lengthValues[2];
-            }
-            else
-            {
-                textShadow.blurRadius = 0f;
-            }
-
+            textShadow.blurRadius = lengthValues.Count >= 3 ? lengthValues[2] : 0f;
             textShadow.color = parsedColor;
             return true;
+        }
+
+        private static bool TryParseShadowLength(string input, float fontSize, out float val)
+        {
+            val = 0f;
+            if (string.IsNullOrWhiteSpace(input)) return false;
+            string clean = input.Trim().ToLowerInvariant();
+
+            if (clean.EndsWith("em") || clean.EndsWith("rem"))
+            {
+                string numStr = clean.Replace("em", "").Replace("rem", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float emVal))
+                {
+                    val = emVal * fontSize;
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("px") || clean.EndsWith("pt"))
+            {
+                string numStr = clean.Replace("px", "").Replace("pt", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float pxVal))
+                {
+                    val = pxVal;
+                    return true;
+                }
+            }
+            else if (float.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out float numVal))
+            {
+                val = numVal;
+                return true;
+            }
+
+            return false;
         }
 
         private static System.Collections.Generic.List<string> TokenizeCssValue(string input)
@@ -2082,6 +2167,24 @@ namespace WebUIBridge.Runtime.Layout
             return tokens;
         }
 
+        public static void ApplyTextShadowToElement(VisualElement ve, string shadowCss)
+        {
+            if (ve == null) return;
+            var shadows = ParseTextShadowList(shadowCss, ve);
+
+            if (ve is Label label)
+            {
+                ApplyTextShadowsToLabel(label, shadows);
+            }
+            else
+            {
+                foreach (var child in ve.Children())
+                {
+                    ApplyTextShadowToElement(child, shadowCss);
+                }
+            }
+        }
+
         public static void ApplyTextShadowToElement(VisualElement ve, TextShadow ts)
         {
             if (ve == null) return;
@@ -2089,7 +2192,7 @@ namespace WebUIBridge.Runtime.Layout
 
             if (ve is Label label)
             {
-                ApplyTextShadowToLabel(label, ts);
+                ApplyTextShadowsToLabel(label, new System.Collections.Generic.List<TextShadow> { ts });
             }
             else
             {
@@ -2100,23 +2203,20 @@ namespace WebUIBridge.Runtime.Layout
             }
         }
 
-        private static void ApplyTextShadowToLabel(Label label, TextShadow ts)
+        private static void ApplyTextShadowsToLabel(Label label, System.Collections.Generic.List<TextShadow> shadows)
         {
             if (label == null) return;
 
             RemoveExistingTextShadow(label);
 
-            if (ts.color.a <= 0f && ts.offset == Vector2.zero && ts.blurRadius <= 0f)
-            {
-                return;
-            }
+            if (shadows == null || shadows.Count == 0) return;
 
             VisualElement? parent = label.parent;
             if (parent == null)
             {
                 label.RegisterCallback<AttachToPanelEvent>(evt =>
                 {
-                    ApplyTextShadowToLabel(label, ts);
+                    ApplyTextShadowsToLabel(label, shadows);
                 });
                 return;
             }
@@ -2154,44 +2254,47 @@ namespace WebUIBridge.Runtime.Layout
 
             label.RegisterCallback<GeometryChangedEvent>(evt => SyncGeometry());
 
-            float ox = ts.offset.x;
-            float oy = ts.offset.y;
-            float blur = ts.blurRadius;
-            Color baseColor = ts.color;
-
-            if (blur <= 0f)
+            foreach (var ts in shadows)
             {
-                var shadowLabel = CreateShadowLabel(label, baseColor, ox, oy);
-                shadowGroup.Add(shadowLabel);
-            }
-            else
-            {
-                int rings = blur > 15f ? 3 : (blur > 5f ? 2 : 1);
-                float stepR = blur / (rings * 1.5f);
+                float ox = ts.offset.x;
+                float oy = ts.offset.y;
+                float blur = ts.blurRadius;
+                Color baseColor = ts.color;
 
-                var offsets = new System.Collections.Generic.List<(Vector2 off, float alpha)>();
-                offsets.Add((new Vector2(ox, oy), 0.40f));
-
-                for (int r = 1; r <= rings; r++)
+                if (blur <= 0f)
                 {
-                    float radius = r * stepR;
-                    float alpha = 0.25f / r;
-
-                    offsets.Add((new Vector2(ox + radius, oy), alpha));
-                    offsets.Add((new Vector2(ox - radius, oy), alpha));
-                    offsets.Add((new Vector2(ox, oy + radius), alpha));
-                    offsets.Add((new Vector2(ox, oy - radius), alpha));
-                    offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
-                    offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
-                    offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
-                    offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
-                }
-
-                foreach (var (off, aMult) in offsets)
-                {
-                    Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * aMult);
-                    var shadowLabel = CreateShadowLabel(label, c, off.x, off.y);
+                    var shadowLabel = CreateShadowLabel(label, baseColor, ox, oy);
                     shadowGroup.Add(shadowLabel);
+                }
+                else
+                {
+                    int rings = blur > 15f ? 3 : (blur > 5f ? 2 : 1);
+                    float stepR = blur / (rings * 1.5f);
+
+                    var offsets = new System.Collections.Generic.List<(Vector2 off, float alpha)>();
+                    offsets.Add((new Vector2(ox, oy), 0.40f));
+
+                    for (int r = 1; r <= rings; r++)
+                    {
+                        float radius = r * stepR;
+                        float alpha = 0.25f / r;
+
+                        offsets.Add((new Vector2(ox + radius, oy), alpha));
+                        offsets.Add((new Vector2(ox - radius, oy), alpha));
+                        offsets.Add((new Vector2(ox, oy + radius), alpha));
+                        offsets.Add((new Vector2(ox, oy - radius), alpha));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy + radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox + radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+                        offsets.Add((new Vector2(ox - radius * 0.707f, oy - radius * 0.707f), alpha * 0.8f));
+                    }
+
+                    foreach (var (off, aMult) in offsets)
+                    {
+                        Color c = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * aMult);
+                        var shadowLabel = CreateShadowLabel(label, c, off.x, off.y);
+                        shadowGroup.Add(shadowLabel);
+                    }
                 }
             }
 
