@@ -65,6 +65,7 @@ namespace WebUIBridge.Runtime.Rendering
                 rootVe.style.width = Length.Percent(100);
                 rootVe.style.minHeight = Length.Percent(100);
                 rootVe.style.flexGrow = 1;
+                rootVe.style.color = Color.black;
             }
 
             var scrollView = new ScrollView(ScrollViewMode.Vertical);
@@ -278,6 +279,7 @@ namespace WebUIBridge.Runtime.Rendering
                     var label = new Label(cleanText);
                     label.style.whiteSpace = WhiteSpace.Normal;
                     label.style.flexShrink = 1;
+                    label.style.color = Color.black;
                     ve = label;
                 }
             }
