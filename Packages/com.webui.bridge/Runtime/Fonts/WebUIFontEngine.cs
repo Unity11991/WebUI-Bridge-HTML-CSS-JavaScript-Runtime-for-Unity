@@ -244,7 +244,7 @@ namespace WebUIBridge.Runtime.Fonts
             callback?.Invoke(GetFont(cleanName));
         }
 
-        public static async void LoadGoogleFontCss(string cssUrl, Action<Dictionary<string, Font>> callback)
+        public static async void LoadGoogleFontCss(string cssUrl, Action<Dictionary<string, Font>>? callback = null)
         {
             if (string.IsNullOrEmpty(cssUrl)) return;
 

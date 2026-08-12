@@ -50,7 +50,7 @@ namespace WebUIBridge.Runtime.Style
                 string importUrl = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
                 if (!string.IsNullOrEmpty(importUrl))
                 {
-                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl);
+                    WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(importUrl, null);
                 }
             }
 
