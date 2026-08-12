@@ -293,6 +293,10 @@ namespace WebUIBridge.Runtime.Layout
                     if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float op)) s.opacity = op;
                     break;
 
+                case "font":
+                    ApplyFontShorthand(val, ve, assetLoader);
+                    break;
+
                 case "font-family":
                     Font? fontAsset = WebUIBridge.Runtime.Fonts.WebUIFontEngine.GetFontOrDownload(val, loadedFont =>
                     {
@@ -314,6 +318,47 @@ namespace WebUIBridge.Runtime.Layout
                         s.fontSize = fontSzLength;
                         if (ve != null) SetFontSizeOnVisualElementAndChildren(ve, fontSzLength);
                     }
+                    break;
+
+                case "font-style":
+                    if (ve != null) UpdateFontStyleAndWeight(ve, styleVal: val);
+                    break;
+
+                case "font-weight":
+                    if (ve != null) UpdateFontStyleAndWeight(ve, weightVal: val);
+                    break;
+
+                case "font-width":
+                case "font-stretch":
+                    break;
+
+                case "font-variant":
+                case "font-variant-caps":
+                    if (val.Contains("small-caps") && ve != null)
+                    {
+                        if (ve is Label lCaps) lCaps.style.textTransform = TextTransform.Uppercase;
+                        SetStyleOnChildren(ve, c => { if (c is Label childL) childL.style.textTransform = TextTransform.Uppercase; });
+                    }
+                    break;
+
+                case "font-variant-alternates":
+                case "font-variant-east-asian":
+                case "font-variant-emoji":
+                case "font-variant-ligatures":
+                case "font-variant-numeric":
+                case "font-variant-position":
+                case "font-feature-settings":
+                case "font-variation-settings":
+                case "font-kerning":
+                case "font-language-override":
+                case "font-optical-sizing":
+                case "font-palette":
+                case "font-size-adjust":
+                case "font-synthesis":
+                case "font-synthesis-position":
+                case "font-synthesis-small-caps":
+                case "font-synthesis-style":
+                case "font-synthesis-weight":
                     break;
 
                 case "text-align":
@@ -1171,6 +1216,131 @@ namespace WebUIBridge.Runtime.Layout
                 c.style.unityFontDefinition = fontDef;
                 c.MarkDirtyRepaint();
             });
+        }
+
+        private static void UpdateFontStyleAndWeight(VisualElement ve, string? styleVal = null, string? weightVal = null)
+        {
+            if (ve == null) return;
+
+            bool isBold = false;
+            bool isItalic = false;
+
+            if (ve.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined)
+            {
+                var cur = ve.style.unityFontStyleAndWeight.value;
+                if (cur == FontStyle.Bold || cur == FontStyle.BoldItalic) isBold = true;
+                if (cur == FontStyle.Italic || cur == FontStyle.BoldItalic) isItalic = true;
+            }
+
+            if (!string.IsNullOrEmpty(weightVal))
+            {
+                string w = weightVal.Trim().ToLowerInvariant();
+                if (w == "bold" || w == "bolder" || (int.TryParse(w, out int numW) && numW >= 700))
+                {
+                    isBold = true;
+                }
+                else if (w == "normal" || w == "lighter" || (int.TryParse(w, out int numW2) && numW2 < 700))
+                {
+                    isBold = false;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(styleVal))
+            {
+                string st = styleVal.Trim().ToLowerInvariant();
+                if (st == "italic" || st == "oblique")
+                {
+                    isItalic = true;
+                }
+                else if (st == "normal")
+                {
+                    isItalic = false;
+                }
+            }
+
+            FontStyle fontStyle;
+            if (isBold && isItalic) fontStyle = FontStyle.BoldItalic;
+            else if (isBold) fontStyle = FontStyle.Bold;
+            else if (isItalic) fontStyle = FontStyle.Italic;
+            else fontStyle = FontStyle.Normal;
+
+            ve.style.unityFontStyleAndWeight = fontStyle;
+            SetStyleOnChildren(ve, c => c.style.unityFontStyleAndWeight = fontStyle);
+        }
+
+        private static void ApplyFontShorthand(string val, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+
+            string trimmed = val.Trim();
+
+            if (trimmed == "caption" || trimmed == "icon" || trimmed == "menu" || trimmed == "message-box" || trimmed == "small-caption" || trimmed == "status-bar")
+            {
+                ApplySingleProperty("font-family", "sans-serif", ve, assetLoader);
+                ApplySingleProperty("font-size", "14px", ve, assetLoader);
+                return;
+            }
+
+            var tokens = TokenizeCssValue(trimmed);
+            if (tokens.Count == 0) return;
+
+            string fontStyle = "normal";
+            string fontVariant = "normal";
+            string fontWeight = "normal";
+            string fontStretch = "normal";
+            string fontSize = "16px";
+            string lineHeight = "";
+            string fontFamily = "sans-serif";
+
+            int idx = 0;
+
+            while (idx < tokens.Count)
+            {
+                string t = tokens[idx].ToLowerInvariant();
+                if (t == "italic" || t == "oblique") { fontStyle = t; idx++; }
+                else if (t == "small-caps" || t == "all-small-caps") { fontVariant = t; idx++; }
+                else if (t == "bold" || t == "bolder" || t == "lighter" || (int.TryParse(t, out int w) && w >= 100 && w <= 900)) { fontWeight = t; idx++; }
+                else if (t.Contains("condensed") || t.Contains("expanded") || t == "normal") { fontStretch = t; idx++; }
+                else break;
+            }
+
+            if (idx < tokens.Count)
+            {
+                string szToken = tokens[idx];
+                idx++;
+
+                if (szToken.Contains("/"))
+                {
+                    string[] szParts = szToken.Split('/');
+                    fontSize = szParts[0].Trim();
+                    if (szParts.Length > 1) lineHeight = szParts[1].Trim();
+                }
+                else
+                {
+                    fontSize = szToken;
+                    if (idx < tokens.Count && tokens[idx].StartsWith("/"))
+                    {
+                        lineHeight = tokens[idx].Substring(1).Trim();
+                        idx++;
+                    }
+                }
+            }
+
+            if (idx < tokens.Count)
+            {
+                fontFamily = string.Join(" ", tokens.GetRange(idx, tokens.Count - idx));
+            }
+
+            ApplySingleProperty("font-style", fontStyle, ve, assetLoader);
+            ApplySingleProperty("font-variant", fontVariant, ve, assetLoader);
+            ApplySingleProperty("font-weight", fontWeight, ve, assetLoader);
+            ApplySingleProperty("font-stretch", fontStretch, ve, assetLoader);
+            ApplySingleProperty("font-size", fontSize, ve, assetLoader);
+            if (!string.IsNullOrEmpty(lineHeight))
+            {
+                ApplySingleProperty("line-height", lineHeight, ve, assetLoader);
+            }
+            ApplySingleProperty("font-family", fontFamily, ve, assetLoader);
         }
 
         private static void SetFontSizeOnVisualElementAndChildren(VisualElement ve, Length fs)

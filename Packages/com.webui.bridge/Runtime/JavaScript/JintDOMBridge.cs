@@ -101,6 +101,162 @@ namespace WebUIBridge.Runtime.JavaScript
             set => SetStyle("font-size", value);
         }
 
+        public string font
+        {
+            get => _element.InlineStyles.GetPropertyValue("font");
+            set => SetStyle("font", value);
+        }
+
+        public string fontFamily
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-family");
+            set => SetStyle("font-family", value);
+        }
+
+        public string fontFeatureSettings
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-feature-settings");
+            set => SetStyle("font-feature-settings", value);
+        }
+
+        public string fontKerning
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-kerning");
+            set => SetStyle("font-kerning", value);
+        }
+
+        public string fontLanguageOverride
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-language-override");
+            set => SetStyle("font-language-override", value);
+        }
+
+        public string fontOpticalSizing
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-optical-sizing");
+            set => SetStyle("font-optical-sizing", value);
+        }
+
+        public string fontPalette
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-palette");
+            set => SetStyle("font-palette", value);
+        }
+
+        public string fontSizeAdjust
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-size-adjust");
+            set => SetStyle("font-size-adjust", value);
+        }
+
+        public string fontStretch
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-stretch");
+            set => SetStyle("font-stretch", value);
+        }
+
+        public string fontWidth
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-width");
+            set => SetStyle("font-width", value);
+        }
+
+        public string fontStyle
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-style");
+            set => SetStyle("font-style", value);
+        }
+
+        public string fontWeight
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-weight");
+            set => SetStyle("font-weight", value);
+        }
+
+        public string fontSynthesis
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-synthesis");
+            set => SetStyle("font-synthesis", value);
+        }
+
+        public string fontSynthesisPosition
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-synthesis-position");
+            set => SetStyle("font-synthesis-position", value);
+        }
+
+        public string fontSynthesisSmallCaps
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-synthesis-small-caps");
+            set => SetStyle("font-synthesis-small-caps", value);
+        }
+
+        public string fontSynthesisStyle
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-synthesis-style");
+            set => SetStyle("font-synthesis-style", value);
+        }
+
+        public string fontSynthesisWeight
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-synthesis-weight");
+            set => SetStyle("font-synthesis-weight", value);
+        }
+
+        public string fontVariant
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant");
+            set => SetStyle("font-variant", value);
+        }
+
+        public string fontVariantAlternates
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-alternates");
+            set => SetStyle("font-variant-alternates", value);
+        }
+
+        public string fontVariantCaps
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-caps");
+            set => SetStyle("font-variant-caps", value);
+        }
+
+        public string fontVariantEastAsian
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-east-asian");
+            set => SetStyle("font-variant-east-asian", value);
+        }
+
+        public string fontVariantEmoji
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-emoji");
+            set => SetStyle("font-variant-emoji", value);
+        }
+
+        public string fontVariantLigatures
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-ligatures");
+            set => SetStyle("font-variant-ligatures", value);
+        }
+
+        public string fontVariantNumeric
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-numeric");
+            set => SetStyle("font-variant-numeric", value);
+        }
+
+        public string fontVariantPosition
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variant-position");
+            set => SetStyle("font-variant-position", value);
+        }
+
+        public string fontVariationSettings
+        {
+            get => _element.InlineStyles.GetPropertyValue("font-variation-settings");
+            set => SetStyle("font-variation-settings", value);
+        }
+
         public string filter
         {
             get => _element.InlineStyles.GetPropertyValue("filter");
