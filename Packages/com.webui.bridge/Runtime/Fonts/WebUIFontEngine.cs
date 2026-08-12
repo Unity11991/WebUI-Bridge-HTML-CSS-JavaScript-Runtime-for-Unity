@@ -219,21 +219,13 @@ namespace WebUIBridge.Runtime.Fonts
                         byte[] fontData = www.downloadHandler.data;
                         if (fontData != null && fontData.Length > 0)
                         {
-                            string assetsFontsDir = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "Assets", "Fonts");
-                            if (!System.IO.Directory.Exists(assetsFontsDir))
-                            {
-                                System.IO.Directory.CreateDirectory(assetsFontsDir);
-                            }
-                            string assetFontPath = System.IO.Path.Combine(assetsFontsDir, $"{cleanName}.ttf");
-                            try { System.IO.File.WriteAllBytes(assetFontPath, fontData); } catch { }
-
                             string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
                             if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
 
                             string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
-                            try { System.IO.File.WriteAllBytes(fontFilePath, fontData); } catch { }
+                            System.IO.File.WriteAllBytes(fontFilePath, fontData);
 
-                            Font fontFromFile = new Font(System.IO.File.Exists(assetFontPath) ? assetFontPath : fontFilePath);
+                            Font fontFromFile = new Font(fontFilePath);
                             if (fontFromFile != null)
                             {
                                 _fontCache[cleanName] = fontFromFile;
@@ -284,32 +276,6 @@ namespace WebUIBridge.Runtime.Fonts
             {
                 Debug.LogWarning($"[WebUIFontEngine] Exception downloading Google Font CSS from {cssUrl}: {ex.Message}");
             }
-        }
-
-        public static void ProcessImportFontUrl(string importUrl)
-        {
-            if (string.IsNullOrWhiteSpace(importUrl)) return;
-
-            var familyMatches = Regex.Matches(importUrl, @"family=([^&:#\s]+)", RegexOptions.IgnoreCase);
-            foreach (Match m in familyMatches)
-            {
-                string rawName = m.Groups[1].Value;
-                string cleanName = System.Uri.UnescapeDataString(rawName).Replace("+", " ").Trim();
-                if (!string.IsNullOrEmpty(cleanName))
-                {
-                    Font? localFont = GetFont(cleanName);
-                    if (localFont == null)
-                    {
-                        Debug.Log($"[WebUIFontEngine] Font '{cleanName}' not found in Assets/Fonts/. Downloading to Assets/Fonts/{cleanName}.ttf...");
-                    }
-                    else
-                    {
-                        Debug.Log($"[WebUIFontEngine] Font '{cleanName}' loaded locally from Assets/Fonts/.");
-                    }
-                }
-            }
-
-            LoadGoogleFontCss(importUrl, null);
         }
 
         public static void ParseFontCssAndLoad(string cssContent, Action<Dictionary<string, Font>>? callback = null)

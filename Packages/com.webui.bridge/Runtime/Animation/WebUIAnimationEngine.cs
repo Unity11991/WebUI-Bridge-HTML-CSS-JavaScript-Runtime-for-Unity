@@ -195,6 +195,19 @@ namespace WebUIBridge.Runtime.Animation
                     }
                     break;
 
+                case "font-palette":
+                    Color palA = GetPaletteColor(valA);
+                    Color palB = GetPaletteColor(valB);
+                    Color lerpPal = Color.Lerp(palA, palB, factor);
+                    ve.style.color = lerpPal;
+                    if (ve is Label lblPal) lblPal.style.color = lerpPal;
+                    WebUILayoutEngine.SetStyleOnChildren(ve, child =>
+                    {
+                        child.style.color = lerpPal;
+                        if (child is Label cLbl) cLbl.style.color = lerpPal;
+                    });
+                    break;
+
                 case "rotate":
                     if (valA.EndsWith("deg") && valB.EndsWith("deg"))
                     {
@@ -260,6 +273,16 @@ namespace WebUIBridge.Runtime.Animation
                 case "color":
                     if (WebUILayoutEngine.ParseColor(val, out Color c)) { ve.style.color = c; if (ve is Label lbl) lbl.style.color = c; }
                     break;
+                case "font-palette":
+                    Color fontPal = GetPaletteColor(val);
+                    ve.style.color = fontPal;
+                    if (ve is Label lblP) lblP.style.color = fontPal;
+                    WebUILayoutEngine.SetStyleOnChildren(ve, child =>
+                    {
+                        child.style.color = fontPal;
+                        if (child is Label cLbl) cLbl.style.color = fontPal;
+                    });
+                    break;
                 case "rotate":
                     if (val.EndsWith("deg") && float.TryParse(val.Replace("deg", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float deg))
                         ve.style.rotate = new Rotate(Angle.Degrees(deg));
@@ -269,6 +292,15 @@ namespace WebUIBridge.Runtime.Animation
                         ve.style.scale = new Scale(new Vector2(sc, sc));
                     break;
             }
+        }
+
+        private static Color GetPaletteColor(string val)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return new Color(0.25f, 0.77f, 1.0f);
+            if (val.Contains("blue") || val == "2") return new Color(0.25f, 0.77f, 1.0f);
+            if (val.Contains("grey") || val.Contains("gray") || val == "3") return new Color(0.6f, 0.65f, 0.75f);
+            if (WebUILayoutEngine.ParseColor(val, out Color parsed)) return parsed;
+            return new Color(0.25f, 0.77f, 1.0f);
         }
     }
 }
