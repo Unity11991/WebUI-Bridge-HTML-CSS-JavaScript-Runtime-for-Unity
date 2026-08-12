@@ -142,10 +142,18 @@ namespace WebUIBridge.Runtime.Fonts
 
             try
             {
-                var tmpAsset = TMPro.TMP_FontAsset.CreateFontAsset(font);
-                if (tmpAsset != null)
+                var tmpType = Type.GetType("TMPro.TMP_FontAsset, Unity.TextMeshPro");
+                if (tmpType != null)
                 {
-                    return FontDefinition.FromSDFFont(tmpAsset);
+                    var createMethod = tmpType.GetMethod("CreateFontAsset", new[] { typeof(Font) });
+                    if (createMethod != null)
+                    {
+                        var tmpAsset = createMethod.Invoke(null, new object[] { font });
+                        if (tmpAsset != null)
+                        {
+                            return FontDefinition.FromFont(font);
+                        }
+                    }
                 }
             }
             catch { }
