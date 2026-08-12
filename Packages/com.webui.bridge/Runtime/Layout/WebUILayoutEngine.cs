@@ -361,7 +361,7 @@ namespace WebUIBridge.Runtime.Layout
                             }
                         }
                     }
-                    else if (val == "left")
+                    else if (val == "left" || val == "justify")
                     {
                         s.unityTextAlign = TextAnchor.MiddleLeft;
                         s.alignItems = Align.FlexStart;
@@ -517,6 +517,14 @@ namespace WebUIBridge.Runtime.Layout
                         if (ve != null) SetStyleOnChildren(ve, v => v.style.wordSpacing = ws);
                     }
                     break;
+                case "text-indent":
+                    if (TryParseLength(val, out Length ti))
+                    {
+                        if (ve is Label lTi) lTi.style.paddingLeft = ti;
+                        else if (ve != null) ve.style.paddingLeft = ti;
+                    }
+                    break;
+
                 case "white-space":
                     if (val == "nowrap") s.whiteSpace = WhiteSpace.NoWrap;
                     else if (val == "normal" || val == "pre" || val == "pre-wrap" || val == "pre-line") s.whiteSpace = WhiteSpace.Normal;

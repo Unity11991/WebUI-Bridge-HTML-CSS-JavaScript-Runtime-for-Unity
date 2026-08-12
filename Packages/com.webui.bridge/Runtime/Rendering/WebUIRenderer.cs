@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WebUIBridge.Runtime.Assets;
@@ -353,9 +354,8 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "a":
-                    var aLabel = new Label($"<u>{GetFormattedTextContent(elem, styleEngine)}</u>");
+                    var aLabel = new Label(GetFormattedTextContent(elem, styleEngine));
                     aLabel.style.fontSize = 14;
-                    aLabel.style.color = new Color(0.23f, 0.51f, 0.96f);
                     string aHref = elem.GetAttribute("href") ?? "";
                     if (!string.IsNullOrEmpty(aHref))
                     {
@@ -416,6 +416,19 @@ namespace WebUIBridge.Runtime.Rendering
                         textContainerLabel.style.whiteSpace = WhiteSpace.Normal;
                         textContainerLabel.style.flexShrink = 1;
                         textContainerLabel.style.fontSize = 14;
+                        var childA = elem.QuerySelector("a") ?? elem.ChildNodes.OfType<Element>().FirstOrDefault(c => c.TagName.Equals("a", StringComparison.OrdinalIgnoreCase));
+                        if (childA != null)
+                        {
+                            string childHref = childA.GetAttribute("href") ?? "";
+                            string childTarget = childA.GetAttribute("target");
+                            if (!string.IsNullOrEmpty(childHref))
+                            {
+                                textContainerLabel.RegisterCallback<ClickEvent>(evt =>
+                                {
+                                    HandleLinkClick(childHref, childTarget);
+                                });
+                            }
+                        }
                         ve = textContainerLabel;
                     }
                     else
@@ -1209,7 +1222,7 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (string.IsNullOrEmpty(tag)) return false;
             string t = tag.ToLowerInvariant();
-            return t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
+            return t == "a" || t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
                    t == "mark" || t == "small" || t == "del" || t == "s" ||
                    t == "ins" || t == "u" || t == "sub" || t == "sup" ||
                    t == "abbr" || t == "address" || t == "bdo" || t == "blockquote" ||
@@ -1246,18 +1259,19 @@ namespace WebUIBridge.Runtime.Rendering
                     else
                     {
                         string inner = GetFormattedTextContent(childElem, engine);
-                        sb.Append(WrapElementRichText(childElem, inner, engine));
+                        sb.Append(inner);
                     }
                 }
             }
-            return sb.ToString();
+            return WrapElementRichText(elem, sb.ToString(), engine);
         }
 
         private string WrapElementRichText(Element elem, string content, IWebUIStyleEngine? styleEngine)
         {
             if (string.IsNullOrEmpty(content)) return string.Empty;
 
-            string formatted = WrapRichText(elem.TagName, content);
+            string tag = elem.TagName.ToLowerInvariant();
+            string formatted = WrapRichText(tag, content);
 
             Color? textColor = null;
             bool isBold = false;
@@ -1307,7 +1321,15 @@ namespace WebUIBridge.Runtime.Rendering
 
                 string textDec = decl.GetPropertyValue("text-decoration");
                 if (string.IsNullOrEmpty(textDec)) textDec = decl.GetPropertyValue("text-decoration-line");
-                if (!string.IsNullOrEmpty(textDec))
+                
+                if (tag == "a")
+                {
+                    if (textDec != "none" && !formatted.Contains("<u>"))
+                    {
+                        formatted = $"<u>{formatted}</u>";
+                    }
+                }
+                else if (!string.IsNullOrEmpty(textDec) && textDec != "none")
                 {
                     formatted = ApplyTextDecoration(formatted, textDec);
                 }
@@ -1328,6 +1350,28 @@ namespace WebUIBridge.Runtime.Rendering
                         formatted = $"<size={Mathf.RoundToInt(parsedFontSz.value)}>{formatted}</size>";
                     }
                 }
+
+                string textIndent = decl.GetPropertyValue("text-indent");
+                if (!string.IsNullOrEmpty(textIndent) && WebUILayoutEngine.TryParseLength(textIndent, out Length indentLen))
+                {
+                    int px = Mathf.RoundToInt(indentLen.value);
+                    if (px > 0)
+                    {
+                        formatted = $"<space={px}px>{formatted}";
+                    }
+                }
+            }
+            else if (tag == "a")
+            {
+                if (!formatted.Contains("<u>"))
+                {
+                    formatted = $"<u>{formatted}</u>";
+                }
+            }
+
+            if (!textColor.HasValue && tag == "a")
+            {
+                textColor = new Color(0.23f, 0.51f, 0.96f);
             }
 
             if (isBold && !formatted.StartsWith("<b>") && !formatted.Contains("<b>"))
