@@ -222,16 +222,32 @@ namespace WebUIBridge.Runtime.Fonts
                         byte[] fontData = www.downloadHandler.data;
                         if (fontData != null && fontData.Length > 0)
                         {
-                            string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
-                            if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+                            string fontDir = System.IO.Path.Combine(Application.dataPath, "Fonts");
+                            if (!System.IO.Directory.Exists(fontDir)) System.IO.Directory.CreateDirectory(fontDir);
 
-                            string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
+                            string fontFilePath = System.IO.Path.Combine(fontDir, $"{cleanName}.ttf");
                             System.IO.File.WriteAllBytes(fontFilePath, fontData);
+
+#if UNITY_EDITOR
+                            string relPath = $"Assets/Fonts/{cleanName}.ttf";
+                            UnityEditor.AssetDatabase.ImportAsset(relPath);
+                            Font loadedAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(relPath);
+                            if (loadedAsset != null)
+                            {
+                                loadedAsset.name = cleanName;
+                                _fontCache[cleanName] = loadedAsset;
+                                RegisterCustomFont(cleanName, loadedAsset);
+                                callback?.Invoke(loadedAsset);
+                                return;
+                            }
+#endif
 
                             Font fontFromFile = new Font(fontFilePath);
                             if (fontFromFile != null)
                             {
+                                fontFromFile.name = cleanName;
                                 _fontCache[cleanName] = fontFromFile;
+                                RegisterCustomFont(cleanName, fontFromFile);
                                 callback?.Invoke(fontFromFile);
                                 return;
                             }
