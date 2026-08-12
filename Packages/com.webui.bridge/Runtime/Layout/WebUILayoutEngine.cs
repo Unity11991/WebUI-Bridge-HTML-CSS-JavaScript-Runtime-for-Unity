@@ -564,34 +564,48 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-shadow":
                     if (ve != null)
                     {
-                        if (val.Trim().ToLowerInvariant() == "none")
-                        {
-                            s.textShadow = StyleKeyword.Null;
-                            ve.style.textShadow = StyleKeyword.Null;
-                            SetStyleOnChildren(ve, child => child.style.textShadow = StyleKeyword.Null);
-                            RemoveTextShadowOverlays(ve);
-                        }
-                        else
-                        {
-                            string[] shadowEntries = val.Split(',');
-                            var parsedShadows = new List<TextShadow>();
-                            foreach (var entry in shadowEntries)
-                            {
-                                if (ParseSingleTextShadow(entry, out TextShadow parsedTs))
-                                {
-                                    parsedShadows.Add(parsedTs);
-                                }
-                            }
+                        var ts = new TextShadow();
+                        string firstShadow = val.Split(',')[0].Trim();
+                        string[] parts = firstShadow.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-                            if (parsedShadows.Count > 0)
+                        float tsX = 0f;
+                        float tsY = 0f;
+                        float blur = 0f;
+                        Color tsCol = Color.black;
+                        bool colFound = false;
+
+                        var lengths = new System.Collections.Generic.List<float>();
+
+                        foreach (var part in parts)
+                        {
+                            string p = part.Trim();
+                            if (ParseColor(p, out Color parsedCol))
                             {
-                                TextShadow primaryTs = parsedShadows[0];
-                                s.textShadow = primaryTs;
-                                ve.style.textShadow = primaryTs;
-                                SetStyleOnChildren(ve, child => child.style.textShadow = primaryTs);
-                                ApplyTextShadowOverlays(ve, parsedShadows);
+                                tsCol = parsedCol;
+                                colFound = true;
+                            }
+                            else if (TryParseFloat(p, out float fLen))
+                            {
+                                lengths.Add(fLen);
                             }
                         }
+
+                        if (lengths.Count >= 1) tsX = lengths[0];
+                        if (lengths.Count >= 2) tsY = lengths[1];
+                        if (lengths.Count >= 3) blur = lengths[2];
+
+                        if (!colFound) tsCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+
+                        ts.offset = new Vector2(tsX, tsY);
+                        ts.blurRadius = blur;
+                        ts.color = tsCol;
+
+                        s.textShadow = ts;
+                        if (ve is Label lTs) lTs.style.textShadow = ts;
+                        SetStyleOnChildren(ve, child =>
+                        {
+                            if (child is Label cLabel) cLabel.style.textShadow = ts;
+                        });
                     }
                     break;
 
@@ -1821,111 +1835,6 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             line = string.Join(" ", lineList);
-        }
-
-        private static bool ParseSingleTextShadow(string shadowStr, out TextShadow ts)
-        {
-            ts = new TextShadow();
-            if (string.IsNullOrWhiteSpace(shadowStr)) return false;
-
-            string s = shadowStr.Trim();
-            if (s.ToLowerInvariant() == "none") return false;
-
-            string[] tokens = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length < 2) return false;
-
-            Color shadowColor = Color.black;
-            var lengths = new System.Collections.Generic.List<float>();
-
-            foreach (var token in tokens)
-            {
-                string t = token.Trim();
-                if (ParseColor(t, out Color col))
-                {
-                    shadowColor = col;
-                }
-                else if (TryParseFloat(t, out float val))
-                {
-                    lengths.Add(val);
-                }
-                else if (TryParseLength(t, out Length len))
-                {
-                    lengths.Add(len.value);
-                }
-            }
-
-            if (lengths.Count >= 2)
-            {
-                ts.offset = new Vector2(lengths[0], lengths[1]);
-                if (lengths.Count >= 3)
-                {
-                    ts.blurRadius = lengths[2];
-                }
-                ts.color = shadowColor;
-                return true;
-            }
-
-            return false;
-        }
-
-        private static void RemoveTextShadowOverlays(VisualElement ve)
-        {
-            if (ve == null) return;
-            var toRemove = new System.Collections.Generic.List<VisualElement>();
-            foreach (var child in ve.Children())
-            {
-                if (child.name == "__webui_text_shadow_overlay") toRemove.Add(child);
-            }
-            foreach (var old in toRemove) ve.Remove(old);
-        }
-
-        private static void ApplyTextShadowOverlays(VisualElement ve, System.Collections.Generic.List<TextShadow> shadows)
-        {
-            if (ve == null || shadows == null || shadows.Count == 0) return;
-
-            RemoveTextShadowOverlays(ve);
-
-            string mainText = "";
-            if (ve is Label lMain) mainText = lMain.text;
-            else if (ve is Button bMain) mainText = bMain.text;
-
-            if (string.IsNullOrEmpty(mainText))
-            {
-                foreach (var child in ve.Children())
-                {
-                    if (child is Label cL && !string.IsNullOrEmpty(cL.text) && cL.name != "__webui_text_shadow_overlay")
-                    {
-                        mainText = cL.text;
-                        break;
-                    }
-                }
-            }
-
-            if (string.IsNullOrEmpty(mainText)) return;
-
-            for (int i = shadows.Count - 1; i >= 0; i--)
-            {
-                var ts = shadows[i];
-
-                Label shadowLabel = new Label(mainText);
-                shadowLabel.name = "__webui_text_shadow_overlay";
-                shadowLabel.style.position = Position.Absolute;
-                shadowLabel.style.left = ts.offset.x;
-                shadowLabel.style.top = ts.offset.y;
-                shadowLabel.style.color = ts.color;
-
-                if (ve.style.fontSize.keyword == StyleKeyword.Undefined && ve.style.fontSize.value.value > 0) shadowLabel.style.fontSize = ve.style.fontSize;
-                if (ve.style.unityFontStyleAndWeight.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFontStyleAndWeight = ve.style.unityFontStyleAndWeight;
-                if (ve.style.unityFont.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFont = ve.style.unityFont;
-                if (ve.style.unityFontDefinition.keyword == StyleKeyword.Undefined) shadowLabel.style.unityFontDefinition = ve.style.unityFontDefinition;
-
-                if (ts.blurRadius > 0)
-                {
-                    shadowLabel.style.opacity = Mathf.Clamp(1f - (ts.blurRadius / 40f), 0.3f, 0.85f);
-                }
-
-                ve.Insert(0, shadowLabel);
-            }
         }
 
         public void Dispose()
