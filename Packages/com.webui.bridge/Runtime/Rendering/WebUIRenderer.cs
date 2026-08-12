@@ -417,7 +417,6 @@ namespace WebUIBridge.Runtime.Rendering
                         var textContainerLabel = new Label(GetFormattedTextContent(elem, styleEngine));
                         textContainerLabel.style.whiteSpace = WhiteSpace.Normal;
                         textContainerLabel.style.flexShrink = 1;
-                        textContainerLabel.style.fontSize = 14;
                         var childA = elem.QuerySelector("a") ?? elem.ChildNodes.OfType<Element>().FirstOrDefault(c => c.TagName.Equals("a", StringComparison.OrdinalIgnoreCase));
                         if (childA != null)
                         {

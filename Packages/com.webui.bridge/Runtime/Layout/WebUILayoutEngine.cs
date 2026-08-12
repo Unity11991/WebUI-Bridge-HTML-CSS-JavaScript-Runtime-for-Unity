@@ -826,9 +826,18 @@ namespace WebUIBridge.Runtime.Layout
                     return true;
                 }
             }
-            else if (clean.EndsWith("px") || clean.EndsWith("pt") || clean.EndsWith("em") || clean.EndsWith("rem"))
+            else if (clean.EndsWith("rem") || clean.EndsWith("em"))
             {
-                string numStr = clean.Replace("px", "").Replace("pt", "").Replace("em", "").Replace("rem", "").Trim();
+                string numStr = clean.Replace("rem", "").Replace("em", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float emVal))
+                {
+                    length = emVal * 16f;
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("px") || clean.EndsWith("pt"))
+            {
+                string numStr = clean.Replace("px", "").Replace("pt", "").Trim();
                 if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float px))
                 {
                     length = px;

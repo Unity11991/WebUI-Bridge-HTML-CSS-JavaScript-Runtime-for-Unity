@@ -838,6 +838,23 @@ namespace WebUIBridge.Runtime.JavaScript
                 }
             }));
 
+            WebUIBridge.Runtime.Fonts.WebUIFontEngine.OnFontLoaded += (family, fontAsset) =>
+            {
+                if (fontAsset == null || string.IsNullOrWhiteSpace(family)) return;
+                var allElements = _document.QuerySelectorAll("*");
+                foreach (var elem in allElements)
+                {
+                    if (elem.BoundVisualElement is UnityEngine.UIElements.VisualElement boundVE)
+                    {
+                        string elemFamily = elem.InlineStyles.GetPropertyValue("font-family");
+                        if (!string.IsNullOrWhiteSpace(elemFamily) && elemFamily.Contains(family, StringComparison.OrdinalIgnoreCase))
+                        {
+                            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyFontToElementAndChildren(boundVE, fontAsset);
+                        }
+                    }
+                }
+            };
+
             _engine.Execute(@"
                 (function() {
                     function FontFace(family, source, descriptors) {
