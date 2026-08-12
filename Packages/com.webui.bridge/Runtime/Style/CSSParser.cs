@@ -41,10 +41,19 @@ namespace WebUIBridge.Runtime.Style
             importedUrls = new List<string>();
             if (string.IsNullOrWhiteSpace(css)) return string.Empty;
 
-            var matches = Regex.Matches(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])\s*([^;]*);", RegexOptions.IgnoreCase);
+            var matches = Regex.Matches(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])([^;]*);", RegexOptions.IgnoreCase);
             foreach (Match m in matches)
             {
-                string url = m.Groups[1].Success && !string.IsNullOrEmpty(m.Groups[1].Value) ? m.Groups[1].Value : m.Groups[2].Value;
+                string url = "";
+                if (m.Groups[1].Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value))
+                {
+                    url = m.Groups[1].Value;
+                }
+                else if (m.Groups[2].Success && !string.IsNullOrWhiteSpace(m.Groups[2].Value))
+                {
+                    url = m.Groups[2].Value;
+                }
+
                 url = url.Trim('\'', '"', ' ');
                 if (!string.IsNullOrEmpty(url))
                 {
@@ -52,7 +61,7 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
 
-            return Regex.Replace(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])\s*([^;]*);", "", RegexOptions.IgnoreCase);
+            return Regex.Replace(css, @"@import\s+(?:url\s*\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""])([^;]*);", "", RegexOptions.IgnoreCase);
         }
 
         public static CSSParseResult ParseFullStylesheet(string cssSource)

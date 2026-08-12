@@ -208,13 +208,27 @@ namespace WebUIBridge.Runtime.Fonts
 
                             if (IsValidTtfOrOtf(fontData))
                             {
-                                string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
-                                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+                                string fontFolder = System.IO.Path.Combine(Application.dataPath, "WebUIBridge", "Resources", "WebUIFonts");
+                                if (!System.IO.Directory.Exists(fontFolder)) System.IO.Directory.CreateDirectory(fontFolder);
 
-                                string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
-                                System.IO.File.WriteAllBytes(fontFilePath, fontData);
+                                string relPath = $"Assets/WebUIBridge/Resources/WebUIFonts/{cleanName}.ttf";
+                                string absPath = System.IO.Path.Combine(fontFolder, $"{cleanName}.ttf");
+                                System.IO.File.WriteAllBytes(absPath, fontData);
 
-                                Font fontFromFile = new Font(fontFilePath);
+                                Font? fontFromFile = null;
+#if UNITY_EDITOR
+                                UnityEditor.AssetDatabase.ImportAsset(relPath, UnityEditor.ImportAssetOptions.ForceUpdate);
+                                fontFromFile = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(relPath);
+#endif
+                                if (fontFromFile == null)
+                                {
+                                    fontFromFile = Resources.Load<Font>($"WebUIFonts/{cleanName}");
+                                }
+                                if (fontFromFile == null)
+                                {
+                                    fontFromFile = new Font(absPath);
+                                }
+
                                 if (fontFromFile != null)
                                 {
                                     _fontCache[cleanName] = fontFromFile;
