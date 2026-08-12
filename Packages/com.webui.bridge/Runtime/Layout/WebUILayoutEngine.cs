@@ -562,50 +562,14 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "text-shadow":
-                    if (ve != null)
+                    if (ParseTextShadow(val, out TextShadow ts))
                     {
-                        var ts = new TextShadow();
-                        string firstShadow = val.Split(',')[0].Trim();
-                        string[] parts = firstShadow.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-                        float tsX = 0f;
-                        float tsY = 0f;
-                        float blur = 0f;
-                        Color tsCol = Color.black;
-                        bool colFound = false;
-
-                        var lengths = new System.Collections.Generic.List<float>();
-
-                        foreach (var part in parts)
-                        {
-                            string p = part.Trim();
-                            if (ParseColor(p, out Color parsedCol))
-                            {
-                                tsCol = parsedCol;
-                                colFound = true;
-                            }
-                            else if (TryParseFloat(p, out float fLen))
-                            {
-                                lengths.Add(fLen);
-                            }
-                        }
-
-                        if (lengths.Count >= 1) tsX = lengths[0];
-                        if (lengths.Count >= 2) tsY = lengths[1];
-                        if (lengths.Count >= 3) blur = lengths[2];
-
-                        if (!colFound) tsCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
-
-                        ts.offset = new Vector2(tsX, tsY);
-                        ts.blurRadius = blur;
-                        ts.color = tsCol;
-
                         s.textShadow = ts;
-                        if (ve is Label lTs) lTs.style.textShadow = ts;
-                        SetStyleOnChildren(ve, child =>
+                        if (ve != null)
                         {
-                            if (child is Label cLabel) cLabel.style.textShadow = ts;
-                        });
+                            ve.style.textShadow = ts;
+                            SetStyleOnChildren(ve, c => c.style.textShadow = ts);
+                        }
                     }
                     break;
 
@@ -1835,6 +1799,63 @@ namespace WebUIBridge.Runtime.Layout
             }
 
             line = string.Join(" ", lineList);
+        }
+
+        private static bool ParseTextShadow(string shadowStr, out TextShadow textShadow)
+        {
+            textShadow = new TextShadow();
+            if (string.IsNullOrWhiteSpace(shadowStr)) return false;
+
+            string firstShadow = shadowStr.Split(',')[0].Trim();
+            string[] parts = firstShadow.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length < 2) return false;
+
+            var lengthValues = new System.Collections.Generic.List<float>();
+            Color parsedColor = Color.black;
+            bool colorFound = false;
+
+            foreach (var part in parts)
+            {
+                string token = part.Trim();
+                if (ParseColor(token, out Color c))
+                {
+                    parsedColor = c;
+                    colorFound = true;
+                }
+                else if (TryParseLength(token, out Length len))
+                {
+                    lengthValues.Add(len.value);
+                }
+                else if (TryParseFloat(token, out float fVal))
+                {
+                    lengthValues.Add(fVal);
+                }
+            }
+
+            if (lengthValues.Count >= 2)
+            {
+                textShadow.offset = new Vector2(lengthValues[0], lengthValues[1]);
+            }
+            if (lengthValues.Count >= 3)
+            {
+                textShadow.blurRadius = lengthValues[2];
+            }
+            else
+            {
+                textShadow.blurRadius = 0f;
+            }
+
+            if (colorFound)
+            {
+                textShadow.color = parsedColor;
+            }
+            else
+            {
+                textShadow.color = Color.black;
+            }
+
+            return true;
         }
 
         public void Dispose()
