@@ -197,6 +197,15 @@ namespace WebUIBridge.Runtime.Fonts
                         byte[] fontData = www.downloadHandler.data;
                         if (fontData != null && fontData.Length > 0)
                         {
+                            if (WebUIWoff2Decoder.IsWoff2(fontData))
+                            {
+                                byte[]? decompressed = WebUIWoff2Decoder.DecompressWoff2ToTtf(fontData);
+                                if (decompressed != null && decompressed.Length > 0)
+                                {
+                                    fontData = decompressed;
+                                }
+                            }
+
                             if (IsValidTtfOrOtf(fontData))
                             {
                                 string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
@@ -216,7 +225,6 @@ namespace WebUIBridge.Runtime.Fonts
                             }
                             else
                             {
-                                // Downloaded format was not TTF/OTF (e.g. WOFF2). Request Google Fonts TTF direct URL.
                                 DownloadGoogleFontByName(cleanName, callback);
                                 return;
                             }
