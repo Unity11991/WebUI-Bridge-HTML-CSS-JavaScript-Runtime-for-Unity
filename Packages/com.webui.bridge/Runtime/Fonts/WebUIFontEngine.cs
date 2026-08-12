@@ -149,6 +149,15 @@ namespace WebUIBridge.Runtime.Fonts
             return string.IsNullOrWhiteSpace(primary) ? "Arial" : primary;
         }
 
+        private static bool IsValidTtfOrOtf(byte[] data)
+        {
+            if (data == null || data.Length < 4) return false;
+            if (data[0] == 0x00 && data[1] == 0x01 && data[2] == 0x00 && data[3] == 0x00) return true;
+            if (data[0] == 0x74 && data[1] == 0x72 && data[2] == 0x75 && data[3] == 0x65) return true;
+            if (data[0] == 0x4F && data[1] == 0x54 && data[2] == 0x54 && data[3] == 0x4F) return true;
+            return false;
+        }
+
         public static async void LoadFontFromUrl(string fontName, string fontUrl, Action<Font?> callback)
         {
             if (string.IsNullOrEmpty(fontUrl)) return;
@@ -156,19 +165,13 @@ namespace WebUIBridge.Runtime.Fonts
             string cleanName = ExtractPrimaryFontName(fontName);
             if (cleanName.StartsWith("var(") || cleanName == "inherit" || cleanName == "initial" || cleanName == "unset")
             {
-                callback?.Invoke(GetFont(cleanName));
+                callback?.Invoke(GetFont(cleanName) ?? GetDefaultBuiltinFont());
                 return;
             }
 
             if (fontUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             {
                 fontUrl = "https://" + fontUrl.Substring(7);
-            }
-
-            if (fontUrl.Contains("w3.org") || (!fontUrl.Contains("fonts.gstatic.com") && !fontUrl.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)))
-            {
-                callback?.Invoke(GetFont(cleanName));
-                return;
             }
 
             if (_fontCache.TryGetValue(cleanName, out var cached) && cached != null)
@@ -182,7 +185,7 @@ namespace WebUIBridge.Runtime.Fonts
                 using (var www = UnityWebRequest.Get(fontUrl))
                 {
                     www.downloadHandler = new DownloadHandlerBuffer();
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
+                    www.SetRequestHeader("User-Agent", "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; Trident/4.0)");
                     var op = www.SendWebRequest();
                     while (!op.isDone)
                     {
@@ -194,18 +197,27 @@ namespace WebUIBridge.Runtime.Fonts
                         byte[] fontData = www.downloadHandler.data;
                         if (fontData != null && fontData.Length > 0)
                         {
-                            string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
-                            if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
-
-                            string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
-                            System.IO.File.WriteAllBytes(fontFilePath, fontData);
-
-                            Font fontFromFile = new Font(fontFilePath);
-                            if (fontFromFile != null)
+                            if (IsValidTtfOrOtf(fontData))
                             {
-                                _fontCache[cleanName] = fontFromFile;
-                                OnFontLoaded?.Invoke(cleanName, fontFromFile);
-                                callback?.Invoke(fontFromFile);
+                                string cacheDir = System.IO.Path.Combine(Application.temporaryCachePath, "WebUIFonts");
+                                if (!System.IO.Directory.Exists(cacheDir)) System.IO.Directory.CreateDirectory(cacheDir);
+
+                                string fontFilePath = System.IO.Path.Combine(cacheDir, $"{cleanName}.ttf");
+                                System.IO.File.WriteAllBytes(fontFilePath, fontData);
+
+                                Font fontFromFile = new Font(fontFilePath);
+                                if (fontFromFile != null)
+                                {
+                                    _fontCache[cleanName] = fontFromFile;
+                                    OnFontLoaded?.Invoke(cleanName, fontFromFile);
+                                    callback?.Invoke(fontFromFile);
+                                    return;
+                                }
+                            }
+                            else
+                            {
+                                // Downloaded format was not TTF/OTF (e.g. WOFF2). Request Google Fonts TTF direct URL.
+                                DownloadGoogleFontByName(cleanName, callback);
                                 return;
                             }
                         }
@@ -217,7 +229,7 @@ namespace WebUIBridge.Runtime.Fonts
                 Debug.LogWarning($"[WebUIFontEngine] Exception downloading font '{fontName}' from {fontUrl}: {ex.Message}");
             }
 
-            callback?.Invoke(GetFont(cleanName));
+            callback?.Invoke(GetFont(cleanName) ?? GetDefaultBuiltinFont());
         }
 
         public static async void LoadGoogleFontCss(string cssUrl, Action<Dictionary<string, Font>> callback)
@@ -234,7 +246,7 @@ namespace WebUIBridge.Runtime.Fonts
                 using (var www = UnityWebRequest.Get(cssUrl))
                 {
                     www.downloadHandler = new DownloadHandlerBuffer();
-                    www.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0");
+                    www.SetRequestHeader("User-Agent", "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; Trident/4.0)");
                     var op = www.SendWebRequest();
                     while (!op.isDone)
                     {
@@ -265,7 +277,11 @@ namespace WebUIBridge.Runtime.Fonts
             {
                 string block = match.Groups[1].Value;
                 var familyMatch = Regex.Match(block, @"font-family:\s*['""]?([^'"";\r\n]+)['""]?;", RegexOptions.IgnoreCase);
-                var urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?(https?://[^\s""'\)]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                var urlMatch = Regex.Match(block, @"src:\s*url\s*\(\s*['""]?([^'"";\)\s]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                if (!urlMatch.Success)
+                {
+                    urlMatch = Regex.Match(block, @"url\s*\(\s*['""]?([^'"";\)\s]+)['""]?\s*\)", RegexOptions.IgnoreCase);
+                }
 
                 if (familyMatch.Success)
                 {
