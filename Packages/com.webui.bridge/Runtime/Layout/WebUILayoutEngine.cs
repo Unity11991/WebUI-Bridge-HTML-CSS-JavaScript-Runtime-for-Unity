@@ -1862,7 +1862,7 @@ namespace WebUIBridge.Runtime.Layout
             }
         }
 
-        private static void SetStyleOnChildren(VisualElement ve, Action<VisualElement> action)
+        public static void SetStyleOnChildren(VisualElement ve, Action<VisualElement> action)
         {
             if (ve == null || action == null) return;
             foreach (var child in ve.Children())
