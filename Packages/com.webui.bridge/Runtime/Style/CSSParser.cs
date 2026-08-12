@@ -9,7 +9,6 @@ namespace WebUIBridge.Runtime.Style
     {
         public List<CSSRule> Rules { get; } = new List<CSSRule>();
         public Dictionary<string, KeyframeAnimation> Keyframes { get; } = new Dictionary<string, KeyframeAnimation>(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, FontPaletteDefinition> FontPalettes { get; } = new Dictionary<string, FontPaletteDefinition>(StringComparer.OrdinalIgnoreCase);
     }
 
     public class CSSParser
@@ -71,21 +70,6 @@ namespace WebUIBridge.Runtime.Style
                     continue;
                 }
 
-                if (selectorsText.StartsWith("@font-palette-values", StringComparison.OrdinalIgnoreCase))
-                {
-                    string paletteName = selectorsText.Length > 20 ? selectorsText.Substring(20).Trim() : "";
-                    int paletteEnd = FindMatchingCloseBrace(cleanCss, openBrace);
-                    if (paletteEnd == -1) paletteEnd = len;
-
-                    string paletteBody = cleanCss.Substring(openBrace + 1, Math.Max(0, paletteEnd - openBrace - 1)).Trim();
-                    pos = paletteEnd + 1;
-
-                    var paletteDef = new FontPaletteDefinition { Name = paletteName };
-                    ParseFontPaletteValuesBody(paletteBody, paletteDef);
-                    result.FontPalettes[paletteName] = paletteDef;
-                    continue;
-                }
-
                 if (selectorsText.StartsWith("@media", StringComparison.OrdinalIgnoreCase))
                 {
                     int mediaEnd = FindMatchingCloseBrace(cleanCss, openBrace);
@@ -105,10 +89,6 @@ namespace WebUIBridge.Runtime.Style
                     foreach (var kvp in innerResult.Keyframes)
                     {
                         result.Keyframes[kvp.Key] = kvp.Value;
-                    }
-                    foreach (var kvp in innerResult.FontPalettes)
-                    {
-                        result.FontPalettes[kvp.Key] = kvp.Value;
                     }
                     continue;
                 }
@@ -280,32 +260,6 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
             return true;
-        }
-
-        private static void ParseFontPaletteValuesBody(string body, FontPaletteDefinition palette)
-        {
-            if (string.IsNullOrWhiteSpace(body) || palette == null) return;
-            string[] declarations = body.Split(';');
-            foreach (var decl in declarations)
-            {
-                int colonIndex = decl.IndexOf(':');
-                if (colonIndex <= 0) continue;
-
-                string prop = decl.Substring(0, colonIndex).Trim().ToLowerInvariant();
-                string val = decl.Substring(colonIndex + 1).Trim();
-
-                if (prop == "font-family")
-                {
-                    palette.FontFamily = val.Trim('\'', '"');
-                }
-                else if (prop == "base-palette")
-                {
-                    if (int.TryParse(val, out int bp))
-                    {
-                        palette.BasePalette = bp;
-                    }
-                }
-            }
         }
     }
 }

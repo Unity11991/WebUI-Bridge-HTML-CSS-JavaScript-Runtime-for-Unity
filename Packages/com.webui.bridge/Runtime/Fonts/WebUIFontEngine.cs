@@ -13,11 +13,14 @@ namespace WebUIBridge.Runtime.Fonts
         private static readonly Dictionary<string, Font> _fontCache = new Dictionary<string, Font>(StringComparer.OrdinalIgnoreCase);
         public static WebUIFontFaceSet DocumentFonts { get; } = new WebUIFontFaceSet();
 
+        public static event Action<string, Font>? OnFontLoaded;
+
         public static void RegisterCustomFont(string fontFamilyName, Font font)
         {
             if (string.IsNullOrWhiteSpace(fontFamilyName) || font == null) return;
             string cleanName = ExtractPrimaryFontName(fontFamilyName);
             _fontCache[cleanName] = font;
+            OnFontLoaded?.Invoke(cleanName, font);
         }
 
         private static readonly Dictionary<string, string> _fontAliasMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -162,7 +165,7 @@ namespace WebUIBridge.Runtime.Fonts
                 fontUrl = "https://" + fontUrl.Substring(7);
             }
 
-            if (fontUrl.Contains("w3.org") || (!fontUrl.Contains("fonts.gstatic.com") && !fontUrl.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff", StringComparison.OrdinalIgnoreCase) && !fontUrl.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)))
+            if (fontUrl.Contains("w3.org"))
             {
                 callback?.Invoke(GetFont(cleanName));
                 return;
@@ -200,7 +203,7 @@ namespace WebUIBridge.Runtime.Fonts
                             Font fontFromFile = new Font(fontFilePath);
                             if (fontFromFile != null)
                             {
-                                _fontCache[cleanName] = fontFromFile;
+                                RegisterCustomFont(cleanName, fontFromFile);
                                 callback?.Invoke(fontFromFile);
                                 return;
                             }

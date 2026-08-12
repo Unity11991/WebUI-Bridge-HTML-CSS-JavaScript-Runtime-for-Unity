@@ -8,12 +8,10 @@ namespace WebUIBridge.Runtime.Style
     {
         private readonly List<CSSRule> _rules = new List<CSSRule>();
         private readonly Dictionary<string, KeyframeAnimation> _keyframes = new Dictionary<string, KeyframeAnimation>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, FontPaletteDefinition> _fontPalettes = new Dictionary<string, FontPaletteDefinition>(StringComparer.OrdinalIgnoreCase);
 
         public bool IsDirty { get; private set; }
         public IReadOnlyList<CSSRule> Rules => _rules;
         public IReadOnlyDictionary<string, KeyframeAnimation> Keyframes => _keyframes;
-        public IReadOnlyDictionary<string, FontPaletteDefinition> FontPalettes => _fontPalettes;
 
         public void MarkDirty()
         {
@@ -34,50 +32,31 @@ namespace WebUIBridge.Runtime.Style
             {
                 _keyframes[kvp.Key] = kvp.Value;
             }
-            foreach (var kvp in parsed.FontPalettes)
-            {
-                _fontPalettes[kvp.Key] = kvp.Value;
-            }
 
-            if (cssSource.Contains("@import"))
+            ParseImportRules(cssSource);
+            IsDirty = true;
+        }
+
+        private void ParseImportRules(string cssSource)
+        {
+            if (string.IsNullOrWhiteSpace(cssSource) || !cssSource.Contains("@import")) return;
+
+            var importMatches = System.Text.RegularExpressions.Regex.Matches(cssSource, @"@import\s+(?:url\(\s*['""]?(.*?)['""]?\s*\)|['""](.*?)['""]);?", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+            foreach (System.Text.RegularExpressions.Match match in importMatches)
             {
-                string[] lines = cssSource.Split(new[] { ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var line in lines)
+                string url = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+                if (!string.IsNullOrEmpty(url))
                 {
-                    string trimmed = line.Trim();
-                    if (trimmed.StartsWith("@import", StringComparison.OrdinalIgnoreCase))
+                    if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                     {
-                        int openUrl = trimmed.IndexOf("url(", StringComparison.OrdinalIgnoreCase);
-                        string url = "";
-                        if (openUrl >= 0)
+                        WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
                         {
-                            int closeUrl = trimmed.IndexOf(')', openUrl);
-                            if (closeUrl > openUrl)
-                            {
-                                url = trimmed.Substring(openUrl + 4, closeUrl - openUrl - 4).Trim('\'', '"', ' ');
-                            }
-                        }
-                        else
-                        {
-                            int spaceIdx = trimmed.IndexOf(' ');
-                            if (spaceIdx > 0)
-                            {
-                                url = trimmed.Substring(spaceIdx).Trim('\'', '"', ' ');
-                            }
-                        }
-
-                        if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            WebUIBridge.Runtime.Fonts.WebUIFontEngine.LoadGoogleFontCss(url, loadedFonts =>
-                            {
-                                IsDirty = true;
-                            });
-                        }
+                            IsDirty = true;
+                        });
                     }
                 }
             }
-
-            IsDirty = true;
         }
 
         public void ApplyStyles(Document doc, List<CSSRule> rules)
