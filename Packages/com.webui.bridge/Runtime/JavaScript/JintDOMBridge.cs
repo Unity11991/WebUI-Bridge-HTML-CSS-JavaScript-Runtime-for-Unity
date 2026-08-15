@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Jint;
 using Jint.Native;
 using UnityEngine;
+using UnityEngine.UIElements;
 using WebUIBridge.Runtime.DOM;
 using WebUIBridge.Runtime.Events;
 using WebUIBridge.Runtime.Layout;
@@ -484,18 +485,26 @@ namespace WebUIBridge.Runtime.JavaScript
 
         public Dictionary<string, double> getBoundingClientRect()
         {
+            var rect = Element.GetBoundingClientRect();
             return new Dictionary<string, double>
             {
-                ["left"] = 0,
-                ["top"] = 0,
-                ["right"] = 156,
-                ["bottom"] = 156,
-                ["width"] = 156,
-                ["height"] = 156,
-                ["x"] = 0,
-                ["y"] = 0
+                ["x"] = rect.x,
+                ["y"] = rect.y,
+                ["left"] = rect.x,
+                ["top"] = rect.y,
+                ["right"] = rect.xMax,
+                ["bottom"] = rect.yMax,
+                ["width"] = rect.width,
+                ["height"] = rect.height
             };
         }
+
+        public float offsetWidth => Element.OffsetWidth;
+        public float offsetHeight => Element.OffsetHeight;
+        public float clientWidth => Element.ClientWidth;
+        public float clientHeight => Element.ClientHeight;
+        public float clientTop => Element.ClientTop;
+        public float clientLeft => Element.ClientLeft;
 
         public string? getAttribute(string name) => Element.GetAttribute(name);
         public void setAttribute(string name, string val) => Element.SetAttribute(name, val);
@@ -657,6 +666,26 @@ namespace WebUIBridge.Runtime.JavaScript
         }
     }
 
+    public class CanvasGradientJSProxy
+    {
+        public WebUIBridge.Runtime.Canvas.CanvasGradient Gradient { get; }
+
+        public CanvasGradientJSProxy(WebUIBridge.Runtime.Canvas.CanvasGradient grad)
+        {
+            Gradient = grad;
+        }
+
+        public void addColorStop(float offset, string color)
+        {
+            Gradient.AddColorStop(offset, color);
+        }
+    }
+
+    public class TextMetricsJSProxy
+    {
+        public float width { get; set; }
+    }
+
     public class Canvas2DContextJSProxy
     {
         private readonly WebUIBridge.Runtime.Canvas.Canvas2DContext _ctx;
@@ -666,16 +695,42 @@ namespace WebUIBridge.Runtime.JavaScript
             _ctx = ctx;
         }
 
-        public string fillStyle
+        public object fillStyle
         {
-            get => "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.FillColor);
-            set => _ctx.SetFillStyle(value);
+            get
+            {
+                if (_ctx.FillStyle is WebUIBridge.Runtime.Canvas.CanvasGradient g)
+                    return new CanvasGradientJSProxy(g);
+                return "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.FillColor);
+            }
+            set
+            {
+                if (value is CanvasGradientJSProxy gp)
+                    _ctx.FillStyle = gp.Gradient;
+                else if (value is WebUIBridge.Runtime.Canvas.CanvasGradient g)
+                    _ctx.FillStyle = g;
+                else if (value != null)
+                    _ctx.SetFillStyle(value.ToString());
+            }
         }
 
-        public string strokeStyle
+        public object strokeStyle
         {
-            get => "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.StrokeColor);
-            set => _ctx.SetStrokeStyle(value);
+            get
+            {
+                if (_ctx.StrokeStyle is WebUIBridge.Runtime.Canvas.CanvasGradient g)
+                    return new CanvasGradientJSProxy(g);
+                return "#" + UnityEngine.ColorUtility.ToHtmlStringRGBA(_ctx.StrokeColor);
+            }
+            set
+            {
+                if (value is CanvasGradientJSProxy gp)
+                    _ctx.StrokeStyle = gp.Gradient;
+                else if (value is WebUIBridge.Runtime.Canvas.CanvasGradient g)
+                    _ctx.StrokeStyle = g;
+                else if (value != null)
+                    _ctx.SetStrokeStyle(value.ToString());
+            }
         }
 
         public float lineWidth
@@ -714,6 +769,94 @@ namespace WebUIBridge.Runtime.JavaScript
         public void arc(float x, float y, float r, float sAngle, float eAngle, bool counterclockwise = false) => _ctx.Arc(x, y, r, sAngle, eAngle, counterclockwise);
         public void fill() => _ctx.Fill();
         public void stroke() => _ctx.Stroke();
+
+        public CanvasGradientJSProxy createLinearGradient(float x0, float y0, float x1, float y1)
+        {
+            return new CanvasGradientJSProxy(_ctx.CreateLinearGradient(x0, y0, x1, y1));
+        }
+
+        public CanvasGradientJSProxy createRadialGradient(float x0, float y0, float r0, float x1, float y1, float r1)
+        {
+            return new CanvasGradientJSProxy(_ctx.CreateRadialGradient(x0, y0, r0, x1, y1, r1));
+        }
+
+        public void fillText(string text, float x, float y, float maxWidth = -1)
+        {
+            _ctx.FillText(text, x, y, maxWidth);
+        }
+
+        public void strokeText(string text, float x, float y, float maxWidth = -1)
+        {
+            _ctx.StrokeText(text, x, y, maxWidth);
+        }
+
+        public TextMetricsJSProxy measureText(string text)
+        {
+            var tm = _ctx.MeasureText(text);
+            return new TextMetricsJSProxy { width = tm.width };
+        }
+
+        public void drawImage(object image, float dx, float dy)
+        {
+            var tex = ResolveTexture(image);
+            if (tex != null)
+            {
+                float dw = tex.width;
+                float dh = tex.height;
+                if (image is ElementJSProxy ep)
+                {
+                    if (float.TryParse(ep.Element.GetAttribute("width")?.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pw))
+                        dw = pw;
+                    if (float.TryParse(ep.Element.GetAttribute("height")?.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float ph))
+                        dh = ph;
+                }
+                _ctx.DrawImage(tex, dx, dy, dw, dh);
+            }
+        }
+
+        public void drawImage(object image, float dx, float dy, float dw, float dh)
+        {
+            var tex = ResolveTexture(image);
+            if (tex != null) _ctx.DrawImage(tex, dx, dy, dw, dh);
+        }
+
+        public void drawImage(object image, float sx, float sy, float sw, float sh, float dx, float dy, float dw, float dh)
+        {
+            var tex = ResolveTexture(image);
+            if (tex != null) _ctx.DrawImage(tex, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+
+        private Texture2D? ResolveTexture(object image)
+        {
+            if (image == null) return null;
+            if (image is Texture2D t) return t;
+            if (image is ElementJSProxy ep)
+            {
+                if (ep.Element.ImageTexture != null) return ep.Element.ImageTexture;
+                if (ep.Element.CanvasContext?.Texture != null) return ep.Element.CanvasContext.Texture;
+                if (ep.Element.BoundVisualElement is UnityEngine.UIElements.Image uImg && uImg.image is Texture2D uTex) return uTex;
+                if (ep.Element.BoundVisualElement is UnityEngine.UIElements.VisualElement bve)
+                {
+                    var childImg = bve.Q<UnityEngine.UIElements.Image>();
+                    if (childImg?.image is Texture2D cTex) return cTex;
+                }
+                string src = ep.Element.GetAttribute("src");
+                if (!string.IsNullOrEmpty(src))
+                {
+                    if (System.IO.File.Exists(src))
+                    {
+                        byte[] fileData = System.IO.File.ReadAllBytes(src);
+                        var loadedTex = new Texture2D(2, 2);
+                        if (ImageConversion.LoadImage(loadedTex, fileData))
+                        {
+                            ep.Element.ImageTexture = loadedTex;
+                            return loadedTex;
+                        }
+                    }
+                }
+            }
+            return null;
+        }
     }
 
     public class DOMClassListJSProxy

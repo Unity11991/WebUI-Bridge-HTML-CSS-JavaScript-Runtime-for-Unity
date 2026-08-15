@@ -94,7 +94,7 @@ namespace WebUIBridge.Runtime.Style
                 var parentStyle = ResolveComputedStyle(element.ParentElement) as CSSStyleDeclaration;
                 if (parentStyle != null)
                 {
-                    string[] inheritableProperties = new[] { "color", "font-family", "font-size", "font-weight", "text-align", "line-height", "list-style-type", "visibility" };
+                    string[] inheritableProperties = new[] { "color", "font-family", "font-size", "font-weight", "text-align", "line-height", "list-style-type", "visibility", "border-collapse", "border-spacing", "caption-side", "empty-cells" };
                     foreach (var prop in inheritableProperties)
                     {
                         string parentVal = parentStyle.GetPropertyValue(prop);
@@ -110,6 +110,13 @@ namespace WebUIBridge.Runtime.Style
             if (element.TagName.Equals("body", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(computed.GetPropertyValue("color")))
             {
                 computed.SetProperty("color", "black");
+            }
+
+            // User-agent default th styles: font-weight: bold, text-align: center
+            if (element.TagName.Equals("th", StringComparison.OrdinalIgnoreCase))
+            {
+                computed.SetProperty("font-weight", "bold");
+                computed.SetProperty("text-align", "center");
             }
 
             var matchingRules = new List<CSSRule>();

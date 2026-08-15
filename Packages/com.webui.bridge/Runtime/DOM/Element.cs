@@ -19,14 +19,141 @@ namespace WebUIBridge.Runtime.DOM
         public bool IsHovered { get; internal set; }
         public bool IsActive { get; internal set; }
         public bool IsFocused { get; internal set; }
+        public string? Cursor { get; set; }
         public bool StyleDirty { get; internal set; } = true;
         public bool LayoutDirty { get; internal set; } = true;
         public bool RenderDirty { get; internal set; } = true;
 
         public object? BoundVisualElement { get; internal set; }
         public WebUIBridge.Runtime.Canvas.Canvas2DContext? CanvasContext { get; set; }
+        public UnityEngine.Texture2D? ImageTexture { get; set; }
 
         public Element? ParentElement => ParentNode as Element;
+
+        public Element? PreviousElementSibling
+        {
+            get
+            {
+                if (ParentElement == null) return null;
+                Element? prev = null;
+                foreach (var child in ParentElement.ChildNodes)
+                {
+                    if (child == this) return prev;
+                    if (child is Element eChild) prev = eChild;
+                }
+                return null;
+            }
+        }
+
+        public Element? NextElementSibling
+        {
+            get
+            {
+                if (ParentElement == null) return null;
+                bool foundSelf = false;
+                foreach (var child in ParentElement.ChildNodes)
+                {
+                    if (foundSelf && child is Element eChild) return eChild;
+                    if (child == this) foundSelf = true;
+                }
+                return null;
+            }
+        }
+
+        public float OffsetWidth
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                {
+                    if (ve.layout.width > 0) return ve.layout.width;
+                    float w = ve.style.width.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.width.value.value : 0f;
+                    float pl = ve.style.paddingLeft.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.paddingLeft.value.value : 0f;
+                    float pr = ve.style.paddingRight.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.paddingRight.value.value : 0f;
+                    float bl = ve.style.borderLeftWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderLeftWidth.value : 0f;
+                    float br = ve.style.borderRightWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderRightWidth.value : 0f;
+                    return w + pl + pr + bl + br;
+                }
+                return 0f;
+            }
+        }
+
+        public float OffsetHeight
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                {
+                    if (ve.layout.height > 0) return ve.layout.height;
+                    float h = ve.style.height.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.height.value.value : 0f;
+                    float pt = ve.style.paddingTop.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.paddingTop.value.value : 0f;
+                    float pb = ve.style.paddingBottom.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.paddingBottom.value.value : 0f;
+                    float bt = ve.style.borderTopWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderTopWidth.value : 0f;
+                    float bb = ve.style.borderBottomWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderBottomWidth.value : 0f;
+                    return h + pt + pb + bt + bb;
+                }
+                return 0f;
+            }
+        }
+
+        public float ClientWidth
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                {
+                    float w = ve.layout.width > 0 ? ve.layout.width : (ve.style.width.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.width.value.value : 0f);
+                    float bl = ve.style.borderLeftWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderLeftWidth.value : 0f;
+                    float br = ve.style.borderRightWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderRightWidth.value : 0f;
+                    return Math.Max(0f, w - (bl + br));
+                }
+                return 0f;
+            }
+        }
+
+        public float ClientHeight
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                {
+                    float h = ve.layout.height > 0 ? ve.layout.height : (ve.style.height.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.height.value.value : 0f);
+                    float bt = ve.style.borderTopWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderTopWidth.value : 0f;
+                    float bb = ve.style.borderBottomWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderBottomWidth.value : 0f;
+                    return Math.Max(0f, h - (bt + bb));
+                }
+                return 0f;
+            }
+        }
+
+        public float ClientTop
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                    return ve.style.borderTopWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderTopWidth.value : 0f;
+                return 0f;
+            }
+        }
+
+        public float ClientLeft
+        {
+            get
+            {
+                if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+                    return ve.style.borderLeftWidth.keyword == UnityEngine.UIElements.StyleKeyword.Undefined ? ve.style.borderLeftWidth.value : 0f;
+                return 0f;
+            }
+        }
+
+        public UnityEngine.Rect GetBoundingClientRect()
+        {
+            if (BoundVisualElement is UnityEngine.UIElements.VisualElement ve)
+            {
+                return ve.worldBound;
+            }
+            return new UnityEngine.Rect(0, 0, OffsetWidth, OffsetHeight);
+        }
 
         public void UpdateBoundVisualElementText(string newText)
         {

@@ -14,6 +14,9 @@ namespace WebUIBridge.Runtime.DOM
             _ownerElement = ownerElement;
         }
 
+        public int Count => _classes.Count;
+        public int Length => _classes.Count;
+
         public void Add(string className)
         {
             if (string.IsNullOrWhiteSpace(className)) return;

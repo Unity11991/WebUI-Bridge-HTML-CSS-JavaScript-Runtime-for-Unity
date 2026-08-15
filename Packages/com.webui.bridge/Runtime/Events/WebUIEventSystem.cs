@@ -137,7 +137,7 @@ namespace WebUIBridge.Runtime.Events
             }
         }
 
-        public void BindUIElements(VisualElement rootVe, IReadOnlyDictionary<Node, VisualElement> map)
+        public void BindUIElements(VisualElement rootVe, IReadOnlyDictionary<Node, VisualElement> map, Style.IWebUIStyleEngine? styleEngine = null, Assets.IWebUIAssetLoader? assetLoader = null)
         {
             if (map == null) return;
 
@@ -149,12 +149,38 @@ namespace WebUIBridge.Runtime.Events
 
                 if (elem != null)
                 {
-                    ve.RegisterCallback<PointerEnterEvent>(e => { elem.IsHovered = true; elem.MarkStyleDirty(); });
+                    ve.RegisterCallback<PointerEnterEvent>(e =>
+                    {
+                        elem.IsHovered = true;
+                        elem.MarkStyleDirty();
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                            if (comp != null)
+                            {
+                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                            }
+                        }
+                        string cursor = GetElementCursor(elem, ve);
+                        if (!string.IsNullOrEmpty(cursor))
+                        {
+                            WebUIBridge.Runtime.Rendering.WebUICursorEngine.SetCursor(cursor);
+                        }
+                    });
                     ve.RegisterCallback<PointerLeaveEvent>(e =>
                     {
                         elem.IsHovered = false;
                         elem.IsActive = false;
                         elem.MarkStyleDirty();
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                            if (comp != null)
+                            {
+                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                            }
+                        }
+                        WebUIBridge.Runtime.Rendering.WebUICursorEngine.ResetCursor();
                         var evt = new DOMEvent("mouseleave", bubbles: false, cancelable: false) { Target = node };
                         DispatchEvent(evt);
                     });
@@ -463,6 +489,78 @@ namespace WebUIBridge.Runtime.Events
                     input.UpdateBoundVisualElementText(defaultValue);
                 }
             }
+        }
+
+        public static string GetElementCursor(Element elem, VisualElement ve)
+        {
+            if (ve.userData is string udCursor && !string.IsNullOrEmpty(udCursor))
+            {
+                return udCursor;
+            }
+
+            if (!string.IsNullOrEmpty(elem.Cursor))
+            {
+                return elem.Cursor;
+            }
+
+            if (elem.ComputedStyle != null && elem.ComputedStyle.ContainsKey("cursor"))
+            {
+                return elem.ComputedStyle.GetPropertyValue("cursor");
+            }
+
+            if (elem.InlineStyles != null && elem.InlineStyles.ContainsKey("cursor"))
+            {
+                return elem.InlineStyles.GetPropertyValue("cursor");
+            }
+
+            string tag = elem.TagName.ToLowerInvariant();
+            if (tag == "a" || tag == "button" || tag == "select" || tag == "summary")
+            {
+                return "pointer";
+            }
+
+            if (tag == "input")
+            {
+                string inputType = elem.GetAttribute("type")?.ToLowerInvariant() ?? "text";
+                if (inputType == "button" || inputType == "submit" || inputType == "reset" || inputType == "checkbox" || inputType == "radio")
+                {
+                    return "pointer";
+                }
+                if (inputType == "text" || inputType == "password" || inputType == "email" || inputType == "number" || inputType == "search" || inputType == "tel" || inputType == "url")
+                {
+                    return "text";
+                }
+            }
+
+            if (tag == "textarea")
+            {
+                return "text";
+            }
+
+            if (elem.HasAttribute("onclick"))
+            {
+                return "pointer";
+            }
+
+            var cur = elem.ParentElement;
+            while (cur != null)
+            {
+                if (cur.ComputedStyle != null && cur.ComputedStyle.ContainsKey("cursor"))
+                {
+                    return cur.ComputedStyle.GetPropertyValue("cursor");
+                }
+                if (cur.InlineStyles != null && cur.InlineStyles.ContainsKey("cursor"))
+                {
+                    return cur.InlineStyles.GetPropertyValue("cursor");
+                }
+                if (cur.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || cur.TagName.Equals("button", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "pointer";
+                }
+                cur = cur.ParentElement;
+            }
+
+            return "default";
         }
     }
 }

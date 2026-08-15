@@ -143,12 +143,21 @@ namespace WebUIBridge.Runtime.DOM
 
                 if (pseudo == ":first-child") return IsFirstElementChild(elem);
                 if (pseudo == ":last-child") return IsLastElementChild(elem);
+                if (pseudo == ":first-of-type") return IsFirstOfElementType(elem);
+                if (pseudo == ":last-of-type") return IsLastOfElementType(elem);
+                if (pseudo == ":only-child") return IsFirstElementChild(elem) && IsLastElementChild(elem);
+                if (pseudo == ":only-of-type") return IsFirstOfElementType(elem) && IsLastOfElementType(elem);
                 if (pseudo == ":disabled") return elem.HasAttribute("disabled");
                 if (pseudo == ":enabled") return !elem.HasAttribute("disabled");
                 if (pseudo.StartsWith(":nth-child("))
                 {
                     string inner = pseudo.Substring(11, pseudo.Length - 12).Trim();
                     return MatchesNthChild(elem, inner);
+                }
+                if (pseudo.StartsWith(":nth-of-type("))
+                {
+                    string inner = pseudo.Substring(13, pseudo.Length - 14).Trim();
+                    return MatchesNthOfType(elem, inner);
                 }
 
                 // Standard state pseudo classes like :hover, :active, :focus
@@ -268,6 +277,33 @@ namespace WebUIBridge.Runtime.DOM
             return last == elem;
         }
 
+        private static bool IsFirstOfElementType(Element elem)
+        {
+            if (elem.ParentElement == null) return true;
+            foreach (var child in elem.ParentElement.ChildNodes)
+            {
+                if (child is Element eChild && string.Equals(eChild.TagName, elem.TagName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return eChild == elem;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsLastOfElementType(Element elem)
+        {
+            if (elem.ParentElement == null) return true;
+            Element? last = null;
+            foreach (var child in elem.ParentElement.ChildNodes)
+            {
+                if (child is Element eChild && string.Equals(eChild.TagName, elem.TagName, StringComparison.OrdinalIgnoreCase))
+                {
+                    last = eChild;
+                }
+            }
+            return last == elem;
+        }
+
         private static bool MatchesNthChild(Element elem, string expr)
         {
             if (elem.ParentElement == null) return true;
@@ -282,10 +318,59 @@ namespace WebUIBridge.Runtime.DOM
                 }
             }
 
-            if (expr == "odd") return matchIdx % 2 != 0;
-            if (expr == "even") return matchIdx % 2 == 0;
-            if (int.TryParse(expr, out int n)) return matchIdx == n;
-            return true;
+            return EvaluateNthExpression(matchIdx, expr);
+        }
+
+        private static bool MatchesNthOfType(Element elem, string expr)
+        {
+            if (elem.ParentElement == null) return true;
+            int idx = 0;
+            int matchIdx = 0;
+            foreach (var child in elem.ParentElement.ChildNodes)
+            {
+                if (child is Element eChild && string.Equals(eChild.TagName, elem.TagName, StringComparison.OrdinalIgnoreCase))
+                {
+                    idx++;
+                    if (eChild == elem) { matchIdx = idx; break; }
+                }
+            }
+
+            return EvaluateNthExpression(matchIdx, expr);
+        }
+
+        private static bool EvaluateNthExpression(int matchIdx, string expr)
+        {
+            if (string.IsNullOrWhiteSpace(expr)) return false;
+            string clean = expr.Trim().ToLowerInvariant();
+
+            if (clean == "odd") return matchIdx % 2 != 0;
+            if (clean == "even") return matchIdx % 2 == 0;
+            if (int.TryParse(clean, out int n)) return matchIdx == n;
+
+            var match = Regex.Match(clean.Replace(" ", ""), @"^([+-]?\d*)n([+-]\d+)?$");
+            if (match.Success)
+            {
+                string aStr = match.Groups[1].Value;
+                string bStr = match.Groups[2].Value;
+
+                int a = 1;
+                if (aStr == "-") a = -1;
+                else if (aStr == "+" || string.IsNullOrEmpty(aStr)) a = 1;
+                else int.TryParse(aStr, out a);
+
+                int b = 0;
+                if (!string.IsNullOrEmpty(bStr))
+                {
+                    int.TryParse(bStr, out b);
+                }
+
+                int diff = matchIdx - b;
+                if (a == 0) return diff == 0;
+                if (a > 0) return diff >= 0 && diff % a == 0;
+                if (a < 0) return diff <= 0 && diff % a == 0;
+            }
+
+            return false;
         }
     }
 }

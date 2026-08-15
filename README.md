@@ -15,12 +15,17 @@
   * **Border Styles**: Full W3C `border-style` implementation: `solid`, `dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`, `none`, `hidden`.
   * **Outline Engine (`outline-style`)**: Comprehensive `outline-style` support (`dotted`, `dashed`, `solid`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`, `none`, `hidden`), `outline-width`, `outline-color`, `outline-offset`, and `outline` shorthand.
   * **Multi-Side Shorthands**: 1, 2, 3, and 4-value syntax support for `border-style` (e.g. `border-style: dotted dashed solid double`), `border-width`, `border-color`, `margin`, and `padding`.
-  * **Vector Painting**: Pixel-perfect vector rendering powered by Unity UI Toolkit `Painter2D`.
-* **CSS Box Model & Dimension Engine**:
+  * **Vector Painting**: Pixel-perfect vector rendering powered by Unity UI Toolkit `Painter* **CSS Text Formatting, Typography & Icons**:
+  * **CSS Icons & Font Awesome**: Built-in `WebUIIconEngine` supporting Font Awesome (`fa`, `fas`, `far`, `fab`, `fa-solid`, `fa-regular`, `fa-brands`), hundreds of mapped web icons, sizing multipliers (`fa-xs` through `fa-10x`), `fa-fw` (fixed-width), `fa-border`, `fa-pull-left`/`right`, transforms (`fa-rotate-90/180/270`, `fa-flip-horizontal/vertical`), and inline icon embedding in `<button>`, `<p>`, `<h1>`, and `<a>`.
+  * **CSS Text Color & Backgrounds**: Full `color` support across named colors, HEX, RGB, RGBA, HSL, HSLA, `inherit`, and `initial` with complete DOM cascading from `body` down to descendant labels.
   * **CSS Text Alignment & Direction**: Full support for `text-align` (`left`, `right`, `center`, `justify`, `start`, `end`), `text-align-last` (`auto`, `left`, `right`, `center`, `justify`, `start`, `end`), `vertical-align` (`baseline`, `sub`, `super`, `top`, `text-top`, `middle`, `bottom`, `text-bottom`, length/%), `direction` (`ltr`, `rtl`), and `unicode-bidi` (`normal`, `bidi-override`, `isolate-override`).
-  * **Text Formatting & Whitespace**: Standard HTML whitespace collapsing (`white-space: normal`, `pre`, `pre-wrap`, `nowrap`), `text-transform` (`uppercase`, `lowercase`, `capitalize`), `text-decoration` (`none`, `underline`, `line-through`), `text-indent`, `letter-spacing`, `word-spacing`, `line-height`, and `text-shadow`.
+  * **CSS Text Decoration**: Comprehensive `text-decoration` shorthand and sub-properties: `text-decoration-line` (`none`, `underline`, `overline`, `line-through`, combinations), `text-decoration-color`, `text-decoration-style` (`solid`, `double`, `dotted`, `dashed`, `wavy` sinusoidal vectors), `text-decoration-thickness` (`auto`, `from-font`, length, `%`), default link underlines, and `text-decoration: none`.
+  * **Text Transformation & Spacing**: `text-transform` (`uppercase`, `lowercase`, `capitalize`), `text-indent` (positive & negative), `letter-spacing`, `word-spacing`, `line-height`, `white-space` (`normal`, `nowrap`, `pre`, `pre-line`, `pre-wrap`, `break-spaces`), and `text-shadow` (multi-shadows, neon glows, blur radii).
   * **W3C CSS Font Loading API**: Comprehensive support for `FontFace` interface, `FontFaceSet` (`document.fonts`), `FontFaceSetLoadEvent`, dynamic font loading promises (`fontFace.load()`, `document.fonts.load()`), and font status management (`document.fonts.check()`, `document.fonts.ready`).
-  * **Full W3C CSS Font Module**: Support for `font` shorthand (`font: [font-style] [font-variant] [font-weight] [font-stretch] font-size[/line-height] font-family`), `font-family`, `font-size`, `font-style`, `font-weight`, `font-width`/`font-stretch`, `font-variant` shorthands & sub-properties (`font-variant-caps`, `font-variant-alternates`, `font-variant-east-asian`, `font-variant-emoji`, `font-variant-ligatures`, `font-variant-numeric`, `font-variant-position`), `font-synthesis` shorthands & sub-properties (`font-synthesis-weight`, `font-synthesis-style`, `font-synthesis-small-caps`, `font-synthesis-position`), `font-feature-settings`, `font-variation-settings`, `font-kerning`, `font-language-override`, `font-optical-sizing`, `font-palette`, and `font-size-adjust`.
+  * **Full W3C CSS Font Module**: Support for `font` shorthand (`font: [font-style] [font-variant] [font-weight] [font-stretch] font-size[/line-height] font-family`), `font-family`, `font-size`, `font-style`, `font-weight`, `font-width`/`font-stretch`, `font-variant` shorthands & sub-properties, `font-synthesis`, `font-palette`, and `font-size-adjust`.
+* **CSS Box Model & Dimension Engine**:
+  * **The 4 Box Model Layers**: Exact standard CSS box model geometry with Content, Padding, Border, and Margin layers.
+  * **DOM Metric Properties**: Real-time JavaScript DOM calculation for `offsetWidth`, `offsetHeight`, `clientWidth`, `clientHeight`, `clientTop`, and `clientLeft`.
   * **Box Sizing & Margins**: `box-sizing` (`border-box`, `content-box`), vertical `margin` collapse between sibling block elements, auto margins for horizontal centering.
   * **Dimensions & Constraints**: `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height` with keywords (`auto`, `fit-content`, `max-content`, `min-content`).
   * **Text Wrapping & Bounds**: Automatic multi-line text wrapping within inner content box bounds (`width - padding - border`) with zero container overflow.
@@ -46,7 +51,7 @@
   * Input Types: `text`, `password` (masked `*`), `email`, `url`, `tel`, `number`, `range`, `color`, `date`, `file`, `checkbox`, `radio` (mutually exclusive group selection by `name`), `hidden`, `submit`, `reset`, `button`, `image`.
   * Attributes: `value`, `placeholder`, `disabled`, `readonly`, `required`, `checked`, `selected`, `min`, `max`, `step`, `maxlength`, `autofocus`.
 * **HTML Entities & Computer Code Elements**:
-  * W3C HTML Entity Decoder: Built-in decoding for reserved symbols (`&lt;`, `&gt;`, `&amp;`), currency & typography (`&copy;`, `&reg;`, `&trade;`, `&euro;`), math & Greek (`&times;`, `&divide;`, `&infin;`, `&pi;`), arrows & suits (`&rarr;`, `&spades;`), and numeric decimal/hex references (`&#169;`, `&#x2660;`).
+  * W3C HTML Entity Decoder: Built-in decoding for reserved symbols (`&lt;`, `&gt;`, `&amp;`), currency & typography (`&copy;`, `&reg;`, `&trade;`, `&euro;`), math & Greek (`&divide;`, `&times;`, `&infin;`, `&pi;`), arrows & suits (`&rarr;`, `&spades;`), and numeric decimal/hex references (`&#169;`, `&#x2660;`).
   * Computer Code Tags: Dedicated styling for `<code>`, `<kbd>` (3D keycaps), `<samp>`, `<pre>` (preformatted multi-line block), and `<var>`.
 * **Responsive Layouts & Media Queries**:
   * `@media (min-width: ...)` and `@media (max-width: ...)` query parsing and real-time layout re-evaluation on viewport resize.
@@ -104,12 +109,12 @@ Create a folder inside your project (e.g., `Assets/WebUIBridge/Samples/Showcase/
 </head>
 <body>
     <div class="container">
-        <h1 class="title">Hello, WebUI Bridge!</h1>
+        <h1 class="title"><i class="fa fa-cloud"></i> Hello, WebUI Bridge!</h1>
         <p class="dotted">A dotted border paragraph.</p>
         <p class="mix">A mixed 4-side border paragraph.</p>
         <form action="/action_page" target="_blank">
             <input type="text" name="username" placeholder="Enter name..." required />
-            <button type="submit" class="btn">Submit</button>
+            <button type="submit" class="btn"><i class="fa fa-heart"></i> Submit</button>
         </form>
     </div>
     <script src="app.js"></script>
@@ -203,10 +208,15 @@ Press **Play** in Unity. Your HTML/CSS UI will render as native UI Toolkit `Visu
 
 | Category | Supported Features & Properties |
 | :--- | :--- |
-| **CSS Borders & Outlines** | `border-style`, `outline-style`: `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset`, `outset`, `none`, `hidden`, multi-side `mix` (`border-style: dotted dashed solid double`), `outline-width`, `outline-color`, `outline-offset`, `outline` shorthand |
-| **CSS Box Model & Sizing** | `box-sizing: border-box/content-box`, vertical `margin` collapse, `margin` (auto centering), `padding`, `width`, `height`, `min-width`, `max-width`, `min-height`, `max-height` (`auto`, `fit-content`, `max-content`, `min-content`), inner content text wrapping |
+| **CSS Icons (Font Awesome)** | `fa`, `fas`, `far`, `fab`, `fa-solid`, `fa-regular`, `fa-brands`, `fa-cloud`, `fa-heart`, `fa-car`, `fa-file`, `fa-bars`, `fa-trash`, `fa-home`, `fa-user`, `fa-search`, `fa-star`, `fa-check`, `fa-times`, `fa-xs`..`fa-10x`, `fa-fw`, `fa-border`, `fa-rotate-90/180/270`, `fa-flip-horizontal/vertical`, inline icon support |
+| **CSS Text Color & Backgrounds** | `color` (`red`, `#ff0000`, `rgb(...)`, `rgba(...)`, `hsl(...)`, `hsla(...)`, `inherit`, `initial`), DOM-wide inheritance, `background-color` (`inherit`, `initial`, `transparent`) |
+| **CSS Text Alignment & Direction** | `text-align` (`left`, `right`, `center`, `justify`, `start`, `end`), `text-align-last`, `vertical-align` (`baseline`, `sub`, `super`, `top`, `middle`, `bottom`, lengths), `direction` (`ltr`, `rtl`), `unicode-bidi` |
+| **CSS Text Decoration** | `text-decoration`, `text-decoration-line` (`none`, `underline`, `overline`, `line-through`, multi-line), `text-decoration-color`, `text-decoration-style` (`solid`, `double`, `dotted`, `dashed`, `wavy`), `text-decoration-thickness` (`auto`, `5px`, `25%`), link defaults & `none` |
+| **CSS Text Transformation & Spacing** | `text-transform` (`uppercase`, `lowercase`, `capitalize`, `none`), `text-indent` (+/-), `letter-spacing` (+/-), `word-spacing` (+/-), `line-height`, `white-space` (`normal`, `nowrap`, `pre`, `pre-line`, `pre-wrap`, `break-spaces`), `text-shadow` (multi-shadows, glow) |
+| **CSS Borders & Outlines** | `border-style`, `outline-style`: `dotted`, `dashed`, `solid`, `double`, `groove`, `ridge`, `inset`, `outset`, `none`, `hidden`, multi-side `mix` (`border-style: dotted dashed solid double`), `outline-width` (`thin`, `medium`, `thick`, lengths), `outline-color` (`invert`), `outline-offset`, rounded corner outlines, `outline` shorthand |
+| **CSS Box Model & Sizing** | 4-layer box model (Content, Padding, Border, Margin), `offsetWidth`, `offsetHeight`, `clientWidth`, `clientHeight`, `clientTop`, `clientLeft`, `box-sizing: border-box/content-box`, vertical `margin` collapse, `margin` (auto centering), `padding`, `width`, `height`, `min/max-width`, `min/max-height` |
 | **CSS Backgrounds** | `background-image: url(...)`, `background-attachment: fixed/scroll`, `background-repeat`, `background-position` |
-| **Shorthands & Dimensions** | 1, 2, 3, 4-value syntax for `margin`, `padding`, `border-width`, `border-color`, `border-style` |
+| **Shorthands & Dimensions** | 1, 2, 3, 4-value syntax for `margin`, `padding`, `border-width`, `border-color`, `border-style`, `outline`, `text-decoration` |
 | **Canvas & SVG** | `<canvas>` 2D context (`fillRect`, `strokeRect`, `arc`, `fill`, `stroke`), inline `<svg>` rendering (`<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`) |
 | **Media Elements** | `<video>`, `<audio>` with Unity VideoPlayer & AudioSource interop and JS control API (`play()`, `pause()`, `volume`) |
 | **Web APIs & Workers** | `new Worker()`, HTML5 Drag & Drop (`draggable`, `ondragstart`, `ondrop`), `localStorage`, `sessionStorage`, `navigator.geolocation`, `EventSource` (SSE) |
@@ -239,9 +249,11 @@ graph TD
 
     Renderer --> CustomBorderRenderer[WebUICustomBorderRenderer]
     Renderer --> CustomOutlineRenderer[WebUICustomOutlineRenderer]
+    Renderer --> IconEngine[WebUIIconEngine]
     Renderer --> UIToolkit[Unity VisualElement Tree]
     CustomBorderRenderer --> UIToolkit
     CustomOutlineRenderer --> UIToolkit
+    IconEngine --> UIToolkit
 
     JintRuntime <--> EventSystem[WebUIEventSystem]
     EventSystem <--> UIToolkit
@@ -249,9 +261,10 @@ graph TD
 
 ### Core C# Runtime Classes
 * **`WebUIRenderer`**: Translates HTML DOM nodes into Unity UI Toolkit `VisualElement` nodes.
-* **`WebUILayoutEngine`**: Applies Box Model styles (`margin`, `padding`, `width`/`height`, `box-sizing`), calculates margin collapse, and parses outline shorthands.
-* **`WebUICustomBorderRenderer`**: Renders custom vector border styles (`dotted`, `dashed`, `double`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`) using UI Toolkit `Painter2D`.
-* **`WebUICustomOutlineRenderer`**: Renders custom vector outlines (`outline-style`, `outline-width`, `outline-color`, `outline-offset`) outside element bounds using UI Toolkit `Painter2D`.
+* **`WebUIIconEngine`**: Handles Font Awesome & CSS Icon glyph mapping, sizing (`fa-2x`), utilities (`fa-border`, `fa-fw`), and rotations.
+* **`WebUILayoutEngine`**: Applies Box Model styles (`margin`, `padding`, `width`/`height`, `box-sizing`), calculates margin collapse, and parses outline/text-decoration shorthands.
+* **`WebUICustomBorderRenderer`**: Renders custom vector border styles (`dotted`, `dashed`, `double`, `wavy`, 3D `groove`, 3D `ridge`, 3D `inset`, 3D `outset`) using UI Toolkit `Painter2D`.
+* **`WebUICustomOutlineRenderer`**: Renders custom vector outlines (`outline-style`, `outline-width`, `outline-color`, `outline-offset`, rounded corners) outside element bounds using UI Toolkit `Painter2D`.
 * **`HTMLEntityDecoder`**: Decodes W3C named and numeric HTML entities.
 * **`WebUIStyleEngine`**: Cascades CSS styles, evaluates specificity, media queries, and resolves `var()` variables.
 * **`WebUIAnimationEngine`**: Runs 60 FPS `@keyframes` animations directly on UI Toolkit `VisualElement.style`.

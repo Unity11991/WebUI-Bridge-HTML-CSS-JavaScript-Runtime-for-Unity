@@ -37,6 +37,8 @@ namespace WebUIBridge.Runtime.Layout
 
                 ApplySingleProperty(prop, val, ve, assetLoader);
             }
+
+            ApplyBoxSizing(cssStyle, ve);
         }
 
         private static void ApplySingleProperty(string prop, string val, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
@@ -60,12 +62,68 @@ namespace WebUIBridge.Runtime.Layout
                         s.display = DisplayStyle.Flex;
                         s.flexDirection = FlexDirection.Row;
                     }
-                    else if (val == "block" || val == "inline-block") s.display = DisplayStyle.Flex;
+                    else if (val == "block") s.display = DisplayStyle.Flex;
+                    else if (val == "inline-block")
+                    {
+                        s.display = DisplayStyle.Flex;
+                        s.alignSelf = Align.FlexStart;
+                        s.flexShrink = 0f;
+                        s.flexGrow = 0f;
+                        if (ve != null && ve.parent != null)
+                        {
+                            ve.parent.style.flexDirection = FlexDirection.Row;
+                            ve.parent.style.flexWrap = Wrap.Wrap;
+                            ve.parent.style.alignItems = Align.FlexStart;
+                        }
+                    }
                     else if (val == "grid" || val == "inline-grid")
                     {
                         s.display = DisplayStyle.Flex;
                         s.flexDirection = FlexDirection.Row;
                         s.flexWrap = Wrap.Wrap;
+                        s.width = Length.Percent(100);
+                    }
+                    break;
+
+                case "grid-template-columns":
+                    s.display = DisplayStyle.Flex;
+                    s.flexDirection = FlexDirection.Row;
+                    s.flexWrap = Wrap.Wrap;
+                    s.width = Length.Percent(100);
+                    if (ve != null)
+                    {
+                        ApplyGridColumnsToChildren(ve, val);
+                    }
+                    break;
+
+                case "grid-template-rows":
+                    break;
+
+                case "gap":
+                case "grid-gap":
+                case "column-gap":
+                case "grid-column-gap":
+                case "row-gap":
+                case "grid-row-gap":
+                    if (TryParseLength(val, out Length gapLen) && ve != null)
+                    {
+                        for (int i = 1; i < ve.childCount; i++)
+                        {
+                            ve[i].style.marginLeft = gapLen;
+                        }
+                    }
+                    break;
+
+                case "visibility":
+                    if (val == "hidden" || val == "collapse")
+                    {
+                        s.visibility = Visibility.Hidden;
+                        s.display = DisplayStyle.None;
+                    }
+                    else if (val == "visible")
+                    {
+                        s.visibility = Visibility.Visible;
+                        s.display = DisplayStyle.Flex;
                     }
                     break;
 
@@ -142,70 +200,148 @@ namespace WebUIBridge.Runtime.Layout
 
                 // Dimensions
                 case "width":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.width = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.width = ve.parent.style.width;
+                    else if (val == "initial" || val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.width = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length w)) s.width = w;
                     break;
 
                 case "height":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.height = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.height = ve.parent.style.height;
+                    else if (val == "initial" || val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.height = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length h)) s.height = h;
                     break;
 
                 case "min-width":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minWidth = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.minWidth = ve.parent.style.minWidth;
+                    else if (val == "initial" || val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minWidth = StyleKeyword.Auto;
                     else if (val == "none") s.minWidth = StyleKeyword.None;
                     else if (TryParseLength(val, out Length minW)) s.minWidth = minW;
                     break;
 
                 case "min-height":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minHeight = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.minHeight = ve.parent.style.minHeight;
+                    else if (val == "initial" || val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.minHeight = StyleKeyword.Auto;
                     else if (val == "none") s.minHeight = StyleKeyword.None;
                     else if (TryParseLength(val, out Length minH)) s.minHeight = minH;
                     break;
 
                 case "max-width":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxWidth = StyleKeyword.Auto;
-                    else if (val == "none") s.maxWidth = StyleKeyword.None;
+                    if (val == "inherit" && ve?.parent != null) s.maxWidth = ve.parent.style.maxWidth;
+                    else if (val == "initial" || val == "none") s.maxWidth = StyleKeyword.None;
+                    else if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxWidth = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length maxW)) s.maxWidth = maxW;
                     break;
 
                 case "max-height":
-                    if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxHeight = StyleKeyword.Auto;
-                    else if (val == "none") s.maxHeight = StyleKeyword.None;
+                    if (val == "inherit" && ve?.parent != null) s.maxHeight = ve.parent.style.maxHeight;
+                    else if (val == "initial" || val == "none") s.maxHeight = StyleKeyword.None;
+                    else if (val == "auto" || val == "fit-content" || val == "max-content" || val == "min-content") s.maxHeight = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length maxH)) s.maxHeight = maxH;
                     break;
 
                 // Margins & Padding
                 case "margin":
-                    ApplyFourSidesLength(val, (t, r, b, l) => { s.marginTop = t; s.marginRight = r; s.marginBottom = b; s.marginLeft = l; });
+                    ApplyFourSidesMargin(s, val, (t, r, b, l) => { s.marginTop = t; s.marginRight = r; s.marginBottom = b; s.marginLeft = l; }, ve);
                     break;
                 case "margin-top":
-                    if (val == "auto") s.marginTop = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.marginTop = ve.parent.style.marginTop;
+                    else if (val == "auto") s.marginTop = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length mt)) s.marginTop = mt;
                     break;
                 case "margin-bottom":
-                    if (val == "auto") s.marginBottom = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.marginBottom = ve.parent.style.marginBottom;
+                    else if (val == "auto") s.marginBottom = StyleKeyword.Auto;
                     else if (TryParseLength(val, out Length mb)) s.marginBottom = mb;
                     break;
                 case "margin-left":
-                    if (val == "auto") s.marginLeft = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.marginLeft = ve.parent.style.marginLeft;
+                    else if (val == "auto")
+                    {
+                        s.marginLeft = StyleKeyword.Auto;
+                        if (s.marginRight.keyword == StyleKeyword.Auto) s.alignSelf = Align.Center;
+                        else s.alignSelf = Align.FlexEnd;
+                    }
                     else if (TryParseLength(val, out Length ml)) s.marginLeft = ml;
                     break;
                 case "margin-right":
-                    if (val == "auto") s.marginRight = StyleKeyword.Auto;
+                    if (val == "inherit" && ve?.parent != null) s.marginRight = ve.parent.style.marginRight;
+                    else if (val == "auto")
+                    {
+                        s.marginRight = StyleKeyword.Auto;
+                        if (s.marginLeft.keyword == StyleKeyword.Auto) s.alignSelf = Align.Center;
+                        else s.alignSelf = Align.FlexStart;
+                    }
                     else if (TryParseLength(val, out Length mr)) s.marginRight = mr;
                     break;
 
                 case "padding":
-                    ApplyFourSidesLength(val, (t, r, b, l) => { s.paddingTop = t; s.paddingRight = r; s.paddingBottom = b; s.paddingLeft = l; });
+                    ApplyFourSidesPadding(s, val, (t, r, b, l) => { s.paddingTop = t; s.paddingRight = r; s.paddingBottom = b; s.paddingLeft = l; }, ve);
                     break;
-                case "padding-top": if (TryParseLength(val, out Length pt)) s.paddingTop = pt; break;
-                case "padding-bottom": if (TryParseLength(val, out Length pb)) s.paddingBottom = pb; break;
-                case "padding-left": if (TryParseLength(val, out Length pl)) s.paddingLeft = pl; break;
-                case "padding-right": if (TryParseLength(val, out Length pr)) s.paddingRight = pr; break;
+                case "padding-top":
+                    if (val == "inherit" && ve?.parent != null) s.paddingTop = ve.parent.style.paddingTop;
+                    else if (TryParseLength(val, out Length pt)) s.paddingTop = (pt.value < 0) ? (pt.unit == LengthUnit.Percent ? Length.Percent(0) : 0f) : pt;
+                    break;
+                case "padding-bottom":
+                    if (val == "inherit" && ve?.parent != null) s.paddingBottom = ve.parent.style.paddingBottom;
+                    else if (TryParseLength(val, out Length pb)) s.paddingBottom = (pb.value < 0) ? (pb.unit == LengthUnit.Percent ? Length.Percent(0) : 0f) : pb;
+                    break;
+                case "padding-left":
+                    if (val == "inherit" && ve?.parent != null) s.paddingLeft = ve.parent.style.paddingLeft;
+                    else if (TryParseLength(val, out Length pl)) s.paddingLeft = (pl.value < 0) ? (pl.unit == LengthUnit.Percent ? Length.Percent(0) : 0f) : pl;
+                    break;
+                case "padding-right":
+                    if (val == "inherit" && ve?.parent != null) s.paddingRight = ve.parent.style.paddingRight;
+                    else if (TryParseLength(val, out Length pr)) s.paddingRight = (pr.value < 0) ? (pr.unit == LengthUnit.Percent ? Length.Percent(0) : 0f) : pr;
+                    break;
 
                 case "box-sizing":
                     // Stored in CSSStyleDeclaration for box-sizing engine calculation
+                    break;
+
+                case "border-collapse":
+                    // Handled during table layout and cell border rendering
+                    break;
+
+                // Float & Overflow
+                case "float":
+                    if (val == "left" || val == "inline-start")
+                    {
+                        s.alignSelf = Align.FlexStart;
+                        s.flexShrink = 0f;
+                        s.flexGrow = 0f;
+                        if (ve != null && ve.parent != null)
+                        {
+                            ve.parent.style.flexDirection = FlexDirection.Row;
+                            ve.parent.style.flexWrap = Wrap.Wrap;
+                            ve.parent.style.alignItems = Align.FlexStart;
+                        }
+                    }
+                    else if (val == "right" || val == "inline-end")
+                    {
+                        s.alignSelf = Align.FlexEnd;
+                        s.flexShrink = 0f;
+                        s.flexGrow = 0f;
+                        if (ve != null && ve.parent != null)
+                        {
+                            ve.parent.style.flexDirection = FlexDirection.Row;
+                            ve.parent.style.flexWrap = Wrap.Wrap;
+                            ve.parent.style.alignItems = Align.FlexStart;
+                        }
+                    }
+                    break;
+
+                case "overflow":
+                case "overflow-x":
+                case "overflow-y":
+                    if (val == "hidden" || val == "clip") s.overflow = Overflow.Hidden;
+                    else if (val == "visible") s.overflow = Overflow.Visible;
+                    break;
+
+                case "cursor":
+                    if (ve != null)
+                    {
+                        ve.userData = val;
+                    }
                     break;
 
                 // Position
@@ -278,11 +414,25 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "background-color":
-                    if (ParseColor(val, out Color bg)) s.backgroundColor = bg;
+                    if (val == "inherit" && ve?.parent != null) s.backgroundColor = ve.parent.style.backgroundColor;
+                    else if (val == "initial" || val == "transparent") s.backgroundColor = Color.clear;
+                    else if (ParseColor(val, out Color bg)) s.backgroundColor = bg;
                     break;
 
                 case "color":
-                    if (ParseColor(val, out Color textCol))
+                    if (val == "inherit" && ve?.parent != null)
+                    {
+                        Color pCol = ve.parent.style.color.keyword == StyleKeyword.Undefined ? ve.parent.style.color.value : new Color(0.12f, 0.12f, 0.12f, 1f);
+                        s.color = pCol;
+                        if (ve != null) SetColorOnVisualElementAndChildren(ve, pCol);
+                    }
+                    else if (val == "initial")
+                    {
+                        Color initCol = new Color(0.12f, 0.12f, 0.12f, 1f);
+                        s.color = initCol;
+                        if (ve != null) SetColorOnVisualElementAndChildren(ve, initCol);
+                    }
+                    else if (ParseColor(val, out Color textCol))
                     {
                         s.color = textCol;
                         if (ve != null) SetColorOnVisualElementAndChildren(ve, textCol);
@@ -481,45 +631,55 @@ namespace WebUIBridge.Runtime.Layout
                         ParseTextDecorationShorthand(val, out string decLine, out string decColStr, out string decStyleStr, out string decThickStr);
                         if (string.IsNullOrEmpty(decLine)) decLine = val;
 
-                        Color decColor = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
-                        if (!string.IsNullOrEmpty(decColStr) && ParseColor(decColStr, out Color pCol))
+                        if (decLine == "none")
                         {
-                            decColor = pCol;
+                            s.borderTopWidth = 0f;
+                            s.borderBottomWidth = 0f;
+                            if (ve is Label lNoDec) lNoDec.text = lNoDec.text.Replace("<s>", "").Replace("</s>", "").Replace("<u>", "").Replace("</u>", "");
+                            SetStyleOnChildren(ve, child => { if (child is Label cL) cL.text = cL.text.Replace("<s>", "").Replace("</s>", "").Replace("<u>", "").Replace("</u>", ""); });
                         }
-
-                        float thickPx = 1f;
-                        if (!string.IsNullOrEmpty(decThickStr) && TryParseLength(decThickStr, out Length tLen))
+                        else
                         {
-                            thickPx = tLen.unit == LengthUnit.Percent ? (ve.style.fontSize.value.value > 0 ? ve.style.fontSize.value.value * (tLen.value / 100f) : tLen.value) : tLen.value;
-                        }
-
-                        string dStyle = string.IsNullOrEmpty(decStyleStr) ? "solid" : decStyleStr;
-
-                        if (decLine.Contains("overline"))
-                        {
-                            s.borderTopWidth = thickPx;
-                            s.borderTopColor = decColor;
-                            ApplyBorderStyle(s, "top", dStyle, ve);
-                        }
-                        if (decLine.Contains("underline"))
-                        {
-                            s.borderBottomWidth = thickPx;
-                            s.borderBottomColor = decColor;
-                            ApplyBorderStyle(s, "bottom", dStyle, ve);
-                        }
-                        if (decLine.Contains("line-through") || decLine.Contains("strikethrough"))
-                        {
-                            if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
+                            Color decColor = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+                            if (!string.IsNullOrEmpty(decColStr) && ParseColor(decColStr, out Color pCol))
                             {
-                                lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
+                                decColor = pCol;
                             }
-                            SetStyleOnChildren(ve, child =>
+
+                            float thickPx = 1f;
+                            if (!string.IsNullOrEmpty(decThickStr) && TryParseLength(decThickStr, out Length tLen))
                             {
-                                if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                thickPx = tLen.unit == LengthUnit.Percent ? (ve.style.fontSize.value.value > 0 ? ve.style.fontSize.value.value * (tLen.value / 100f) : tLen.value) : tLen.value;
+                            }
+
+                            string dStyle = string.IsNullOrEmpty(decStyleStr) ? "solid" : decStyleStr;
+
+                            if (decLine.Contains("overline"))
+                            {
+                                s.borderTopWidth = thickPx;
+                                s.borderTopColor = decColor;
+                                ApplyBorderStyle(s, "top", dStyle, ve);
+                            }
+                            if (decLine.Contains("underline"))
+                            {
+                                s.borderBottomWidth = thickPx;
+                                s.borderBottomColor = decColor;
+                                ApplyBorderStyle(s, "bottom", dStyle, ve);
+                            }
+                            if (decLine.Contains("line-through") || decLine.Contains("strikethrough"))
+                            {
+                                if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
                                 {
-                                    cLabel.text = $"<s>{cLabel.text}</s>";
+                                    lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
                                 }
-                            });
+                                SetStyleOnChildren(ve, child =>
+                                {
+                                    if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                    {
+                                        cLabel.text = $"<s>{cLabel.text}</s>";
+                                    }
+                                });
+                            }
                         }
                     }
                     break;
@@ -528,30 +688,40 @@ namespace WebUIBridge.Runtime.Layout
                     if (ve != null)
                     {
                         s.alignSelf = Align.FlexStart;
-                        Color decCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
-                        if (val.Contains("overline"))
+                        if (val == "none")
                         {
-                            s.borderTopWidth = s.borderTopWidth.value > 0 ? s.borderTopWidth.value : 1f;
-                            s.borderTopColor = decCol;
+                            s.borderTopWidth = 0f;
+                            s.borderBottomWidth = 0f;
+                            if (ve is Label lNoDec) lNoDec.text = lNoDec.text.Replace("<s>", "").Replace("</s>", "").Replace("<u>", "").Replace("</u>", "");
+                            SetStyleOnChildren(ve, child => { if (child is Label cL) cL.text = cL.text.Replace("<s>", "").Replace("</s>", "").Replace("<u>", "").Replace("</u>", ""); });
                         }
-                        if (val.Contains("underline"))
+                        else
                         {
-                            s.borderBottomWidth = s.borderBottomWidth.value > 0 ? s.borderBottomWidth.value : 1f;
-                            s.borderBottomColor = decCol;
-                        }
-                        if (val.Contains("line-through") || val.Contains("strikethrough"))
-                        {
-                            if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
+                            Color decCol = ve.style.color.keyword != StyleKeyword.Null ? ve.style.color.value : Color.black;
+                            if (val.Contains("overline"))
                             {
-                                lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
+                                s.borderTopWidth = s.borderTopWidth.value > 0 ? s.borderTopWidth.value : 1f;
+                                s.borderTopColor = decCol;
                             }
-                            SetStyleOnChildren(ve, child =>
+                            if (val.Contains("underline"))
                             {
-                                if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                s.borderBottomWidth = s.borderBottomWidth.value > 0 ? s.borderBottomWidth.value : 1f;
+                                s.borderBottomColor = decCol;
+                            }
+                            if (val.Contains("line-through") || val.Contains("strikethrough"))
+                            {
+                                if (ve is Label lStrikethrough && !lStrikethrough.text.Contains("<s>"))
                                 {
-                                    cLabel.text = $"<s>{cLabel.text}</s>";
+                                    lStrikethrough.text = $"<s>{lStrikethrough.text}</s>";
                                 }
-                            });
+                                SetStyleOnChildren(ve, child =>
+                                {
+                                    if (child is Label cLabel && !cLabel.text.Contains("<s>"))
+                                    {
+                                        cLabel.text = $"<s>{cLabel.text}</s>";
+                                    }
+                                });
+                            }
                         }
                     }
                     break;
@@ -559,6 +729,10 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-decoration-color":
                     if (ve != null && ParseColor(val, out Color parsedDecColor))
                     {
+                        if (s.borderBottomWidth.value <= 0 && s.borderTopWidth.value <= 0)
+                        {
+                            s.borderBottomWidth = 1f;
+                        }
                         s.borderTopColor = parsedDecColor;
                         s.borderBottomColor = parsedDecColor;
                     }
@@ -568,9 +742,12 @@ namespace WebUIBridge.Runtime.Layout
                     if (ve != null)
                     {
                         s.alignSelf = Align.FlexStart;
+                        if (s.borderTopWidth.value <= 0 && s.borderBottomWidth.value <= 0)
+                        {
+                            s.borderBottomWidth = 1f;
+                        }
                         if (s.borderTopWidth.value > 0) ApplyBorderStyle(s, "top", val, ve);
                         if (s.borderBottomWidth.value > 0) ApplyBorderStyle(s, "bottom", val, ve);
-                        else ApplyBorderStyle(s, "bottom", val, ve);
                     }
                     break;
 
@@ -578,12 +755,12 @@ namespace WebUIBridge.Runtime.Layout
                     if (ve != null)
                     {
                         float thickVal = 1f;
-                        if (TryParseLength(val, out Length decThickLen))
+                        if (val != "auto" && val != "from-font" && TryParseLength(val, out Length decThickLen))
                         {
                             thickVal = decThickLen.unit == LengthUnit.Percent ? (ve.style.fontSize.value.value > 0 ? ve.style.fontSize.value.value * (decThickLen.value / 100f) : decThickLen.value) : decThickLen.value;
                         }
-                        s.borderTopWidth = thickVal;
-                        s.borderBottomWidth = thickVal;
+                        if (s.borderTopWidth.value > 0) s.borderTopWidth = thickVal;
+                        if (s.borderBottomWidth.value > 0 || s.borderTopWidth.value <= 0) s.borderBottomWidth = thickVal;
                     }
                     break;
 
@@ -703,13 +880,13 @@ namespace WebUIBridge.Runtime.Layout
                     ApplyOutlineShorthand(s, val, ve);
                     break;
                 case "outline-color":
-                    if (ve != null && ParseColor(val, out Color oc)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Color = oc;
+                    if (ve != null && ParseOutlineColor(val, ve, out Color oc)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Color = oc;
                     break;
                 case "outline-width":
-                    if (ve != null && TryParseFloat(val, out float ow)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Width = ow;
+                    if (ve != null && TryParseOutlineWidth(val, out float ow)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Width = ow;
                     break;
                 case "outline-offset":
-                    if (ve != null && TryParseFloat(val, out float oo)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Offset = oo;
+                    if (ve != null && TryParseOutlineWidth(val, out float oo)) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Offset = oo;
                     break;
                 case "outline-style":
                     if (ve != null) WebUIBridge.Runtime.Rendering.WebUICustomOutlineRenderer.GetOrCreateOutlineData(ve).Style = val;
@@ -733,17 +910,63 @@ namespace WebUIBridge.Runtime.Layout
                 case "text-indent":
                     if (TryParseLength(val, out Length ti))
                     {
-                        if (ve is Label lTi) lTi.style.paddingLeft = ti;
-                        else if (ve != null) ve.style.paddingLeft = ti;
+                        if (ti.value < 0)
+                        {
+                            if (ve is Label lTiNeg) lTiNeg.style.marginLeft = ti;
+                            else if (ve != null) ve.style.marginLeft = ti;
+                        }
+                        else
+                        {
+                            if (ve is Label lTi) lTi.style.paddingLeft = ti;
+                            else if (ve != null) ve.style.paddingLeft = ti;
+                        }
+                    }
+                    break;
+
+                case "text-transform":
+                    if (ve != null)
+                    {
+                        if (ve is Label lTt) lTt.text = ApplyTextTransform(lTt.text, val);
+                        SetStyleOnChildren(ve, child => { if (child is Label cLabel) cLabel.text = ApplyTextTransform(cLabel.text, val); });
+                    }
+                    break;
+
+                case "text-overflow":
+                    if (val == "ellipsis") s.textOverflow = TextOverflow.Ellipsis;
+                    else if (val == "clip") s.textOverflow = TextOverflow.Clip;
+                    break;
+
+                case "word-break":
+                case "overflow-wrap":
+                case "word-wrap":
+                    if (val == "break-all" || val == "break-word" || val == "anywhere")
+                    {
+                        s.whiteSpace = WhiteSpace.Normal;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.whiteSpace = WhiteSpace.Normal);
                     }
                     break;
 
                 case "white-space":
-                    if (val == "nowrap") s.whiteSpace = WhiteSpace.NoWrap;
-                    else if (val == "normal" || val == "pre" || val == "pre-wrap" || val == "pre-line") s.whiteSpace = WhiteSpace.Normal;
+                    if (val == "nowrap")
+                    {
+                        s.whiteSpace = WhiteSpace.NoWrap;
+                        if (ve is Label lWs) lWs.style.whiteSpace = WhiteSpace.NoWrap;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.whiteSpace = WhiteSpace.NoWrap);
+                    }
+                    else if (val == "normal" || val == "pre" || val == "pre-wrap" || val == "pre-line" || val == "break-spaces")
+                    {
+                        s.whiteSpace = WhiteSpace.Normal;
+                        if (ve is Label lWs) lWs.style.whiteSpace = WhiteSpace.Normal;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.whiteSpace = WhiteSpace.Normal);
+                    }
                     break;
                 case "line-height":
-                    if (TryParseFloat(val, out float lh))
+                    if (val == "normal")
+                    {
+                        s.unityParagraphSpacing = 0f;
+                        if (ve != null) SetStyleOnChildren(ve, v => v.style.unityParagraphSpacing = 0f);
+                    }
+                    else if (TryParseFloat(val, out float lh))
                     {
                         s.unityParagraphSpacing = lh;
                         if (ve != null) SetStyleOnChildren(ve, v => v.style.unityParagraphSpacing = lh);
@@ -839,12 +1062,66 @@ namespace WebUIBridge.Runtime.Layout
                     return true;
                 }
             }
-            else if (clean.EndsWith("px") || clean.EndsWith("pt") || clean.EndsWith("em") || clean.EndsWith("rem"))
+            else if (clean.EndsWith("px"))
             {
-                string numStr = clean.Replace("px", "").Replace("pt", "").Replace("em", "").Replace("rem", "").Trim();
+                string numStr = clean.Replace("px", "").Trim();
                 if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float px))
                 {
                     length = px;
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("pt"))
+            {
+                string numStr = clean.Replace("pt", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float pt))
+                {
+                    length = pt * (96f / 72f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("cm"))
+            {
+                string numStr = clean.Replace("cm", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float cm))
+                {
+                    length = cm * (96f / 2.54f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("mm"))
+            {
+                string numStr = clean.Replace("mm", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float mm))
+                {
+                    length = mm * (96f / 25.4f);
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("in"))
+            {
+                string numStr = clean.Replace("in", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float inches))
+                {
+                    length = inches * 96f;
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("pc"))
+            {
+                string numStr = clean.Replace("pc", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float pc))
+                {
+                    length = pc * 16f;
+                    return true;
+                }
+            }
+            else if (clean.EndsWith("em") || clean.EndsWith("rem"))
+            {
+                string numStr = clean.Replace("em", "").Replace("rem", "").Trim();
+                if (float.TryParse(numStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float em))
+                {
+                    length = em * 16f;
                     return true;
                 }
             }
@@ -1570,6 +1847,137 @@ namespace WebUIBridge.Runtime.Layout
             }
         }
 
+        private static void ApplyFourSidesMargin(IStyle s, string val, Action<StyleLength, StyleLength, StyleLength, StyleLength> apply, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string clean = val.Trim().ToLowerInvariant();
+
+            if (clean == "inherit" && ve?.parent != null)
+            {
+                apply(ve.parent.style.marginTop, ve.parent.style.marginRight, ve.parent.style.marginBottom, ve.parent.style.marginLeft);
+                return;
+            }
+
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            StyleLength ParseMarginSide(string part, VisualElement? visualElem, string side)
+            {
+                string p = part.Trim().ToLowerInvariant();
+                if (p == "auto") return StyleKeyword.Auto;
+                if (p == "inherit" && visualElem?.parent != null)
+                {
+                    if (side == "top") return visualElem.parent.style.marginTop;
+                    if (side == "right") return visualElem.parent.style.marginRight;
+                    if (side == "bottom") return visualElem.parent.style.marginBottom;
+                    if (side == "left") return visualElem.parent.style.marginLeft;
+                }
+                if (TryParseLength(p, out Length l)) return l;
+                return 0f;
+            }
+
+            if (parts.Length == 1)
+            {
+                StyleLength m = ParseMarginSide(parts[0], ve, "top");
+                apply(m, m, m, m);
+                if (parts[0].ToLowerInvariant() == "auto") s.alignSelf = Align.Center;
+            }
+            else if (parts.Length == 2)
+            {
+                StyleLength tb = ParseMarginSide(parts[0], ve, "top");
+                StyleLength rl = ParseMarginSide(parts[1], ve, "right");
+                apply(tb, rl, tb, rl);
+                if (parts[1].ToLowerInvariant() == "auto") s.alignSelf = Align.Center;
+            }
+            else if (parts.Length == 3)
+            {
+                StyleLength t = ParseMarginSide(parts[0], ve, "top");
+                StyleLength rl = ParseMarginSide(parts[1], ve, "right");
+                StyleLength b = ParseMarginSide(parts[2], ve, "bottom");
+                apply(t, rl, b, rl);
+                if (parts[1].ToLowerInvariant() == "auto") s.alignSelf = Align.Center;
+            }
+            else if (parts.Length >= 4)
+            {
+                StyleLength t = ParseMarginSide(parts[0], ve, "top");
+                StyleLength r = ParseMarginSide(parts[1], ve, "right");
+                StyleLength b = ParseMarginSide(parts[2], ve, "bottom");
+                StyleLength l = ParseMarginSide(parts[3], ve, "left");
+                apply(t, r, b, l);
+                if (parts[1].ToLowerInvariant() == "auto" && parts[3].ToLowerInvariant() == "auto")
+                {
+                    s.alignSelf = Align.Center;
+                }
+                else if (parts[3].ToLowerInvariant() == "auto")
+                {
+                    s.alignSelf = Align.FlexEnd;
+                }
+                else if (parts[1].ToLowerInvariant() == "auto")
+                {
+                    s.alignSelf = Align.FlexStart;
+                }
+            }
+        }
+
+        private static void ApplyFourSidesPadding(IStyle s, string val, Action<StyleLength, StyleLength, StyleLength, StyleLength> apply, VisualElement? ve = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            string clean = val.Trim().ToLowerInvariant();
+
+            if (clean == "inherit" && ve?.parent != null)
+            {
+                apply(ve.parent.style.paddingTop, ve.parent.style.paddingRight, ve.parent.style.paddingBottom, ve.parent.style.paddingLeft);
+                return;
+            }
+
+            string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+            StyleLength ParsePaddingSide(string part, VisualElement? visualElem, string side)
+            {
+                string p = part.Trim().ToLowerInvariant();
+                if (p == "inherit" && visualElem?.parent != null)
+                {
+                    if (side == "top") return visualElem.parent.style.paddingTop;
+                    if (side == "right") return visualElem.parent.style.paddingRight;
+                    if (side == "bottom") return visualElem.parent.style.paddingBottom;
+                    if (side == "left") return visualElem.parent.style.paddingLeft;
+                }
+                if (TryParseLength(p, out Length l))
+                {
+                    if (l.unit == LengthUnit.Pixel && l.value < 0) return 0f;
+                    if (l.unit == LengthUnit.Percent && l.value < 0) return Length.Percent(0);
+                    return l;
+                }
+                return 0f;
+            }
+
+            if (parts.Length == 1)
+            {
+                StyleLength p = ParsePaddingSide(parts[0], ve, "top");
+                apply(p, p, p, p);
+            }
+            else if (parts.Length == 2)
+            {
+                StyleLength tb = ParsePaddingSide(parts[0], ve, "top");
+                StyleLength rl = ParsePaddingSide(parts[1], ve, "right");
+                apply(tb, rl, tb, rl);
+            }
+            else if (parts.Length == 3)
+            {
+                StyleLength t = ParsePaddingSide(parts[0], ve, "top");
+                StyleLength rl = ParsePaddingSide(parts[1], ve, "right");
+                StyleLength b = ParsePaddingSide(parts[2], ve, "bottom");
+                apply(t, rl, b, rl);
+            }
+            else if (parts.Length >= 4)
+            {
+                StyleLength t = ParsePaddingSide(parts[0], ve, "top");
+                StyleLength r = ParsePaddingSide(parts[1], ve, "right");
+                StyleLength b = ParsePaddingSide(parts[2], ve, "bottom");
+                StyleLength l = ParsePaddingSide(parts[3], ve, "left");
+                apply(t, r, b, l);
+            }
+        }
+
         private static void ApplyFourSidesFloat(IStyle s, string val, Action<float, float, float, float> apply, VisualElement? ve = null)
         {
             if (string.IsNullOrWhiteSpace(val)) return;
@@ -1820,23 +2228,63 @@ namespace WebUIBridge.Runtime.Layout
                    kw == "none" || kw == "hidden";
         }
 
+        private static bool TryParseOutlineWidth(string val, out float width)
+        {
+            width = 3f;
+            if (string.IsNullOrWhiteSpace(val)) return false;
+            val = val.Trim().ToLowerInvariant();
+            if (val == "thin") { width = 1f; return true; }
+            if (val == "medium") { width = 3f; return true; }
+            if (val == "thick") { width = 5f; return true; }
+            if (TryParseLength(val, out Length len) && len.unit == LengthUnit.Pixel)
+            {
+                width = len.value;
+                return true;
+            }
+            return TryParseFloat(val, out width);
+        }
+
+        private static bool ParseOutlineColor(string val, VisualElement? ve, out Color color)
+        {
+            color = Color.black;
+            if (string.IsNullOrWhiteSpace(val)) return false;
+            val = val.Trim().ToLowerInvariant();
+
+            if (val == "invert")
+            {
+                Color bg = Color.white;
+                if (ve != null && ve.style.backgroundColor.keyword == StyleKeyword.Undefined && ve.style.backgroundColor.value.a > 0)
+                {
+                    bg = ve.style.backgroundColor.value;
+                }
+                else if (ve?.parent != null && ve.parent.style.backgroundColor.keyword == StyleKeyword.Undefined && ve.parent.style.backgroundColor.value.a > 0)
+                {
+                    bg = ve.parent.style.backgroundColor.value;
+                }
+                color = new Color(1f - bg.r, 1f - bg.g, 1f - bg.b, 1f);
+                return true;
+            }
+
+            return ParseColor(val, out color);
+        }
+
         private static void ApplyOutlineShorthand(IStyle s, string val, VisualElement? ve = null)
         {
             if (string.IsNullOrWhiteSpace(val)) return;
             string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
-            float width = 2f;
+            float width = 3f;
             string style = "solid";
             Color color = Color.clear;
             bool colorFound = false;
 
             foreach (var part in parts)
             {
-                if (TryParseFloat(part, out float w))
+                if (TryParseOutlineWidth(part, out float w))
                 {
                     width = w;
                 }
-                else if (ParseColor(part, out Color c))
+                else if (ParseOutlineColor(part, ve, out Color c))
                 {
                     color = c;
                     colorFound = true;
@@ -2368,6 +2816,296 @@ namespace WebUIBridge.Runtime.Layout
             if (src.style.wordSpacing.keyword == StyleKeyword.Undefined) shadowLabel.style.wordSpacing = src.style.wordSpacing;
 
             return shadowLabel;
+        }
+
+        public struct GridColumnDefinition
+        {
+            public bool IsPercent;
+            public float PercentValue;
+            public bool IsPixel;
+            public float PixelValue;
+            public bool IsFraction;
+            public float FractionValue;
+            public bool IsAuto;
+        }
+
+        public static List<GridColumnDefinition> ParseGridTemplateColumns(string template)
+        {
+            var result = new List<GridColumnDefinition>();
+            if (string.IsNullOrWhiteSpace(template)) return result;
+
+            string input = template.Trim();
+
+            var repeatRegex = new System.Text.RegularExpressions.Regex(@"repeat\(\s*(\d+)\s*,\s*([^)]+)\s*\)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            input = repeatRegex.Replace(input, match =>
+            {
+                if (int.TryParse(match.Groups[1].Value, out int count))
+                {
+                    string inner = match.Groups[2].Value.Trim();
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0; i < count; i++)
+                    {
+                        if (i > 0) sb.Append(" ");
+                        sb.Append(inner);
+                    }
+                    return sb.ToString();
+                }
+                return match.Value;
+            });
+
+            string[] tokens = System.Text.RegularExpressions.Regex.Split(input, @"\s+");
+            float totalFractions = 0f;
+
+            foreach (var token in tokens)
+            {
+                string t = token.Trim().ToLowerInvariant();
+                if (string.IsNullOrEmpty(t)) continue;
+
+                if (t.EndsWith("fr") && float.TryParse(t.Substring(0, t.Length - 2), NumberStyles.Float, CultureInfo.InvariantCulture, out float fr))
+                {
+                    totalFractions += fr;
+                }
+            }
+
+            foreach (var token in tokens)
+            {
+                string t = token.Trim().ToLowerInvariant();
+                if (string.IsNullOrEmpty(t)) continue;
+
+                var def = new GridColumnDefinition();
+
+                if (t.EndsWith("%") && float.TryParse(t.Substring(0, t.Length - 1), NumberStyles.Float, CultureInfo.InvariantCulture, out float pct))
+                {
+                    def.IsPercent = true;
+                    def.PercentValue = pct;
+                }
+                else if (t.EndsWith("fr") && float.TryParse(t.Substring(0, t.Length - 2), NumberStyles.Float, CultureInfo.InvariantCulture, out float fr))
+                {
+                    def.IsFraction = true;
+                    def.FractionValue = fr;
+                    def.PercentValue = (totalFractions > 0) ? (fr / totalFractions) * 100f : 100f / Math.Max(1, tokens.Length);
+                }
+                else if (t == "auto")
+                {
+                    def.IsAuto = true;
+                    def.IsFraction = true;
+                    def.FractionValue = 1f;
+                    def.PercentValue = 100f / Math.Max(1, tokens.Length);
+                }
+                else if (TryParseLength(t, out Length len))
+                {
+                    if (len.unit == LengthUnit.Percent)
+                    {
+                        def.IsPercent = true;
+                        def.PercentValue = len.value;
+                    }
+                    else
+                    {
+                        def.IsPixel = true;
+                        def.PixelValue = len.value;
+                    }
+                }
+                else
+                {
+                    def.IsAuto = true;
+                    def.PercentValue = 100f / Math.Max(1, tokens.Length);
+                }
+
+                result.Add(def);
+            }
+
+            return result;
+        }
+
+        public static void ApplyGridColumnsToChildren(VisualElement ve, string templateColumns)
+        {
+            if (ve == null || string.IsNullOrWhiteSpace(templateColumns)) return;
+            var colDefs = ParseGridTemplateColumns(templateColumns);
+            if (colDefs.Count == 0) return;
+
+            for (int i = 0; i < ve.childCount; i++)
+            {
+                var child = ve[i];
+                int colIndex = i % colDefs.Count;
+                var col = colDefs[colIndex];
+                if (col.IsFraction)
+                {
+                    child.style.flexGrow = col.FractionValue;
+                    child.style.flexShrink = 1f;
+                    child.style.width = Length.Percent(col.PercentValue);
+                }
+                else if (col.IsPercent)
+                {
+                    child.style.width = Length.Percent(col.PercentValue);
+                    child.style.flexShrink = 0f;
+                    child.style.flexGrow = 0f;
+                }
+                else if (col.IsPixel)
+                {
+                    child.style.width = col.PixelValue;
+                    child.style.flexShrink = 0f;
+                    child.style.flexGrow = 0f;
+                }
+                else if (col.IsAuto)
+                {
+                    child.style.flexGrow = 1f;
+                    child.style.flexShrink = 1f;
+                }
+            }
+        }
+
+        private static void ApplyBoxSizing(CSSStyleDeclaration cssStyle, VisualElement ve)
+        {
+            if (cssStyle == null || ve == null) return;
+
+            string boxSizing = cssStyle.GetPropertyValue("box-sizing")?.Trim().ToLowerInvariant() ?? "";
+            if (boxSizing == "inherit" && ve.parent != null)
+            {
+                boxSizing = "content-box";
+            }
+
+            float padLeft = (ve.style.paddingLeft.keyword == StyleKeyword.Undefined && ve.style.paddingLeft.value.unit == LengthUnit.Pixel) ? ve.style.paddingLeft.value.value : 0f;
+            float padRight = (ve.style.paddingRight.keyword == StyleKeyword.Undefined && ve.style.paddingRight.value.unit == LengthUnit.Pixel) ? ve.style.paddingRight.value.value : 0f;
+            float padTop = (ve.style.paddingTop.keyword == StyleKeyword.Undefined && ve.style.paddingTop.value.unit == LengthUnit.Pixel) ? ve.style.paddingTop.value.value : 0f;
+            float padBottom = (ve.style.paddingBottom.keyword == StyleKeyword.Undefined && ve.style.paddingBottom.value.unit == LengthUnit.Pixel) ? ve.style.paddingBottom.value.value : 0f;
+            float borderLeft = GetEffectiveBorderWidth(ve, "left");
+            float borderRight = GetEffectiveBorderWidth(ve, "right");
+            float borderTop = GetEffectiveBorderWidth(ve, "top");
+            float borderBottom = GetEffectiveBorderWidth(ve, "bottom");
+
+            float extraWidth = padLeft + padRight + borderLeft + borderRight;
+            float extraHeight = padTop + padBottom + borderTop + borderBottom;
+
+            // In CSS, default is content-box unless specified as border-box
+            if (boxSizing != "border-box")
+            {
+                // content-box: if fixed width, height, min-width, max-width, min-height, max-height are specified, expand by padding and border
+                string widthProp = cssStyle.GetPropertyValue("width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(widthProp) && widthProp != "auto" && widthProp != "fit-content" && widthProp != "max-content" && widthProp != "min-content" && !widthProp.EndsWith("%"))
+                {
+                    if (TryParseLength(widthProp, out Length contentW) && contentW.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.width = contentW.value + extraWidth;
+                    }
+                }
+
+                string heightProp = cssStyle.GetPropertyValue("height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(heightProp) && heightProp != "auto" && heightProp != "fit-content" && heightProp != "max-content" && heightProp != "min-content" && !heightProp.EndsWith("%"))
+                {
+                    if (TryParseLength(heightProp, out Length contentH) && contentH.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.height = contentH.value + extraHeight;
+                    }
+                }
+
+                string minWidthProp = cssStyle.GetPropertyValue("min-width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(minWidthProp) && minWidthProp != "auto" && minWidthProp != "none" && !minWidthProp.EndsWith("%"))
+                {
+                    if (TryParseLength(minWidthProp, out Length minW) && minW.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.minWidth = minW.value + extraWidth;
+                    }
+                }
+
+                string maxWidthProp = cssStyle.GetPropertyValue("max-width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(maxWidthProp) && maxWidthProp != "none" && maxWidthProp != "auto" && !maxWidthProp.EndsWith("%"))
+                {
+                    if (TryParseLength(maxWidthProp, out Length maxW) && maxW.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.maxWidth = maxW.value + extraWidth;
+                    }
+                }
+
+                string minHeightProp = cssStyle.GetPropertyValue("min-height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(minHeightProp) && minHeightProp != "auto" && minHeightProp != "none" && !minHeightProp.EndsWith("%"))
+                {
+                    if (TryParseLength(minHeightProp, out Length minH) && minH.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.minHeight = minH.value + extraHeight;
+                    }
+                }
+
+                string maxHeightProp = cssStyle.GetPropertyValue("max-height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(maxHeightProp) && maxHeightProp != "none" && maxHeightProp != "auto" && !maxHeightProp.EndsWith("%"))
+                {
+                    if (TryParseLength(maxHeightProp, out Length maxH) && maxH.unit == LengthUnit.Pixel)
+                    {
+                        ve.style.maxHeight = maxH.value + extraHeight;
+                    }
+                }
+            }
+            else
+            {
+                // border-box: ensure width, height, min/max dimensions are the exact specified box values
+                string widthProp = cssStyle.GetPropertyValue("width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(widthProp) && widthProp != "auto" && TryParseLength(widthProp, out Length w))
+                {
+                    ve.style.width = w;
+                }
+
+                string heightProp = cssStyle.GetPropertyValue("height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(heightProp) && heightProp != "auto" && TryParseLength(heightProp, out Length h))
+                {
+                    ve.style.height = h;
+                }
+
+                string minWidthProp = cssStyle.GetPropertyValue("min-width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(minWidthProp) && minWidthProp != "auto" && minWidthProp != "none" && TryParseLength(minWidthProp, out Length minW))
+                {
+                    ve.style.minWidth = minW;
+                }
+
+                string maxWidthProp = cssStyle.GetPropertyValue("max-width")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(maxWidthProp) && maxWidthProp != "none" && maxWidthProp != "auto" && TryParseLength(maxWidthProp, out Length maxW))
+                {
+                    ve.style.maxWidth = maxW;
+                }
+
+                string minHeightProp = cssStyle.GetPropertyValue("min-height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(minHeightProp) && minHeightProp != "auto" && minHeightProp != "none" && TryParseLength(minHeightProp, out Length minH))
+                {
+                    ve.style.minHeight = minH;
+                }
+
+                string maxHeightProp = cssStyle.GetPropertyValue("max-height")?.Trim().ToLowerInvariant() ?? "";
+                if (!string.IsNullOrEmpty(maxHeightProp) && maxHeightProp != "none" && maxHeightProp != "auto" && TryParseLength(maxHeightProp, out Length maxH))
+                {
+                    ve.style.maxHeight = maxH;
+                }
+            }
+        }
+
+        private static float GetEffectiveBorderWidth(VisualElement ve, string side)
+        {
+            if (ve == null) return 0f;
+            var bd = WebUIBridge.Runtime.Rendering.WebUICustomBorderRenderer.GetBorderData(ve);
+            if (bd != null && bd.RequiresCustomRenderer)
+            {
+                if (side == "left") return bd.LeftWidth;
+                if (side == "right") return bd.RightWidth;
+                if (side == "top") return bd.TopWidth;
+                if (side == "bottom") return bd.BottomWidth;
+            }
+
+            if (side == "left") return (ve.style.borderLeftWidth.keyword == StyleKeyword.Undefined) ? ve.style.borderLeftWidth.value : 0f;
+            if (side == "right") return (ve.style.borderRightWidth.keyword == StyleKeyword.Undefined) ? ve.style.borderRightWidth.value : 0f;
+            if (side == "top") return (ve.style.borderTopWidth.keyword == StyleKeyword.Undefined) ? ve.style.borderTopWidth.value : 0f;
+            if (side == "bottom") return (ve.style.borderBottomWidth.keyword == StyleKeyword.Undefined) ? ve.style.borderBottomWidth.value : 0f;
+            return 0f;
+        }
+
+        public static string ApplyTextTransform(string content, string textTransform)
+        {
+            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(textTransform)) return content;
+            textTransform = textTransform.ToLowerInvariant().Trim();
+            if (textTransform == "uppercase") return content.ToUpperInvariant();
+            if (textTransform == "lowercase") return content.ToLowerInvariant();
+            if (textTransform == "capitalize")
+            {
+                var ti = System.Globalization.CultureInfo.InvariantCulture.TextInfo;
+                return ti.ToTitleCase(content);
+            }
+            return content;
         }
 
         public void Dispose()

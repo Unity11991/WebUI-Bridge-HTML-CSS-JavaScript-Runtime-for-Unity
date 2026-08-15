@@ -116,7 +116,7 @@ namespace WebUIBridge.POC
             _jsRuntime.Evaluate(jsContent);
 
             // 6. Bind Event System
-            _eventSystem.BindUIElements(pageVe, _renderer.NodeElementMap);
+            _eventSystem.BindUIElements(pageVe, _renderer.NodeElementMap, _styleEngine, assetLoader);
             Debug.Log("[WebUI Hot Reload] Showcase re-rendered cleanly!");
         }
 

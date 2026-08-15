@@ -46,35 +46,46 @@ namespace WebUIBridge.Runtime.Rendering
             if (!_outlineMap.TryGetValue(ve, out var data) || !data.HasOutline) return;
 
             var painter = mgc.painter2D;
-            Rect r = ve.contentRect;
+            float boxW = ve.layout.width > 0 ? ve.layout.width : (ve.contentRect.width > 0 ? ve.contentRect.width : (ve.style.width.keyword == StyleKeyword.Undefined ? ve.style.width.value.value : 0f));
+            float boxH = ve.layout.height > 0 ? ve.layout.height : (ve.contentRect.height > 0 ? ve.contentRect.height : (ve.style.height.keyword == StyleKeyword.Undefined ? ve.style.height.value.value : 0f));
             float off = data.Offset;
             float w = data.Width;
             Color color = data.Color;
-            string style = data.Style.ToLowerInvariant().Trim();
+            string style = data.Style?.ToLowerInvariant().Trim() ?? "none";
 
-            if (r.width <= 0 || r.height <= 0 || w <= 0) return;
+            if (boxW <= 0 || boxH <= 0 || w <= 0) return;
 
-            float x0 = r.x - off - w;
-            float y0 = r.y - off - w;
-            float x1 = r.x + r.width + off + w;
-            float y1 = r.y + r.height + off + w;
+            float x0 = -off - w;
+            float y0 = -off - w;
+            float x1 = boxW + off + w;
+            float y1 = boxH + off + w;
+
+            float rTL = ve.style.borderTopLeftRadius.keyword == StyleKeyword.Undefined ? ve.style.borderTopLeftRadius.value.value : 0f;
+            float rTR = ve.style.borderTopRightRadius.keyword == StyleKeyword.Undefined ? ve.style.borderTopRightRadius.value.value : 0f;
+            float rBR = ve.style.borderBottomRightRadius.keyword == StyleKeyword.Undefined ? ve.style.borderBottomRightRadius.value.value : 0f;
+            float rBL = ve.style.borderBottomLeftRadius.keyword == StyleKeyword.Undefined ? ve.style.borderBottomLeftRadius.value.value : 0f;
+
+            if (rTL > 0) rTL = Mathf.Max(0f, rTL + off);
+            if (rTR > 0) rTR = Mathf.Max(0f, rTR + off);
+            if (rBR > 0) rBR = Mathf.Max(0f, rBR + off);
+            if (rBL > 0) rBL = Mathf.Max(0f, rBL + off);
 
             switch (style)
             {
                 case "dotted":
-                    DrawDottedOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawDottedOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
                 case "dashed":
-                    DrawDashedOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawDashedOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
                 case "double":
-                    DrawDoubleOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawDoubleOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
                 case "groove":
-                    DrawGrooveOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawGrooveOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
                 case "ridge":
-                    DrawRidgeOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawRidgeOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
                 case "inset":
                     DrawInsetOutline(painter, x0, y0, x1, y1, w, color);
@@ -84,125 +95,212 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
                 case "solid":
                 default:
-                    DrawSolidOutline(painter, x0, y0, x1, y1, w, color);
+                    DrawSolidOutline(painter, x0, y0, x1, y1, w, color, rTL, rTR, rBR, rBL);
                     break;
             }
         }
 
-        private static void DrawSolidOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static void DrawCornerArc(Painter2D painter, Vector2 center, float radius, float startDeg, float endDeg, int steps = 8)
+        {
+            if (radius <= 0) return;
+            for (int i = 0; i <= steps; i++)
+            {
+                float rad = Mathf.Lerp(startDeg, endDeg, i / (float)steps) * Mathf.Deg2Rad;
+                Vector2 pt = center + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * radius;
+                painter.LineTo(pt);
+            }
+        }
+
+        private static void DrawSolidOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
             painter.strokeColor = color;
             painter.lineWidth = w;
             painter.lineCap = LineCap.Butt;
 
             float halfW = w * 0.5f;
+            float l = x0 + halfW;
+            float t = y0 + halfW;
+            float r = x1 - halfW;
+            float b = y1 - halfW;
+
             painter.BeginPath();
-            painter.MoveTo(new Vector2(x0 + halfW, y0 + halfW));
-            painter.LineTo(new Vector2(x1 - halfW, y0 + halfW));
-            painter.LineTo(new Vector2(x1 - halfW, y1 - halfW));
-            painter.LineTo(new Vector2(x0 + halfW, y1 - halfW));
+            if (rtl > 0 || rtr > 0 || rbr > 0 || rbl > 0)
+            {
+                painter.MoveTo(new Vector2(l + rtl, t));
+                painter.LineTo(new Vector2(r - rtr, t));
+                if (rtr > 0) DrawCornerArc(painter, new Vector2(r - rtr, t + rtr), rtr, 270f, 360f);
+                painter.LineTo(new Vector2(r, b - rbr));
+                if (rbr > 0) DrawCornerArc(painter, new Vector2(r - rbr, b - rbr), rbr, 0f, 90f);
+                painter.LineTo(new Vector2(l + rbl, b));
+                if (rbl > 0) DrawCornerArc(painter, new Vector2(l + rbl, b - rbl), rbl, 90f, 180f);
+                painter.LineTo(new Vector2(l, t + rtl));
+                if (rtl > 0) DrawCornerArc(painter, new Vector2(l + rtl, t + rtl), rtl, 180f, 270f);
+            }
+            else
+            {
+                painter.MoveTo(new Vector2(l, t));
+                painter.LineTo(new Vector2(r, t));
+                painter.LineTo(new Vector2(r, b));
+                painter.LineTo(new Vector2(l, b));
+            }
             painter.ClosePath();
             painter.Stroke();
         }
 
-        private static void DrawDottedOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static List<Vector2> BuildOutlinePolyline(float l, float t, float r, float b, float rtl, float rtr, float rbr, float rbl, int steps = 6)
         {
-            float halfW = w * 0.5f;
-            Vector2 pTL = new Vector2(x0 + halfW, y0 + halfW);
-            Vector2 pTR = new Vector2(x1 - halfW, y0 + halfW);
-            Vector2 pBR = new Vector2(x1 - halfW, y1 - halfW);
-            Vector2 pBL = new Vector2(x0 + halfW, y1 - halfW);
+            var points = new List<Vector2>();
 
-            DrawDottedEdge(painter, pTL, pTR, w, color);
-            DrawDottedEdge(painter, pTR, pBR, w, color);
-            DrawDottedEdge(painter, pBR, pBL, w, color);
-            DrawDottedEdge(painter, pBL, pTL, w, color);
+            points.Add(new Vector2(l + rtl, t));
+            points.Add(new Vector2(r - rtr, t));
+
+            if (rtr > 0)
+            {
+                Vector2 cTR = new Vector2(r - rtr, t + rtr);
+                for (int i = 1; i <= steps; i++)
+                {
+                    float rad = Mathf.Lerp(270f, 360f, i / (float)steps) * Mathf.Deg2Rad;
+                    points.Add(cTR + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * rtr);
+                }
+            }
+
+            points.Add(new Vector2(r, b - rbr));
+
+            if (rbr > 0)
+            {
+                Vector2 cBR = new Vector2(r - rbr, b - rbr);
+                for (int i = 1; i <= steps; i++)
+                {
+                    float rad = Mathf.Lerp(0f, 90f, i / (float)steps) * Mathf.Deg2Rad;
+                    points.Add(cBR + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * rbr);
+                }
+            }
+
+            points.Add(new Vector2(l + rbl, b));
+
+            if (rbl > 0)
+            {
+                Vector2 cBL = new Vector2(l + rbl, b - rbl);
+                for (int i = 1; i <= steps; i++)
+                {
+                    float rad = Mathf.Lerp(90f, 180f, i / (float)steps) * Mathf.Deg2Rad;
+                    points.Add(cBL + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * rbl);
+                }
+            }
+
+            points.Add(new Vector2(l, t + rtl));
+
+            if (rtl > 0)
+            {
+                Vector2 cTL = new Vector2(l + rtl, t + rtl);
+                for (int i = 1; i <= steps; i++)
+                {
+                    float rad = Mathf.Lerp(180f, 270f, i / (float)steps) * Mathf.Deg2Rad;
+                    points.Add(cTL + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * rtl);
+                }
+            }
+
+            return points;
         }
 
-        private static void DrawDottedEdge(Painter2D painter, Vector2 start, Vector2 end, float w, Color color)
+        private static void DrawDottedOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
+            float halfW = w * 0.5f;
+            float l = x0 + halfW;
+            float t = y0 + halfW;
+            float r = x1 - halfW;
+            float b = y1 - halfW;
+
+            var poly = BuildOutlinePolyline(l, t, r, b, rtl, rtr, rbr, rbl);
             float dotSize = Mathf.Max(w, 2f);
             float step = dotSize * 2f;
-            float totalLen = Vector2.Distance(start, end);
-            if (totalLen <= 0) return;
 
-            Vector2 dir = (end - start).normalized;
+            if (poly == null || poly.Count < 2) return;
             painter.strokeColor = color;
             painter.lineWidth = dotSize;
             painter.lineCap = LineCap.Round;
 
-            for (float d = 0; d < totalLen; d += step)
+            for (int i = 0; i < poly.Count; i++)
             {
-                Vector2 p1 = start + dir * d;
-                Vector2 p2 = start + dir * Mathf.Min(d + 0.1f, totalLen);
-                painter.BeginPath();
-                painter.MoveTo(p1);
-                painter.LineTo(p2);
-                painter.Stroke();
+                Vector2 pStart = poly[i];
+                Vector2 pEnd = poly[(i + 1) % poly.Count];
+                float segLen = Vector2.Distance(pStart, pEnd);
+                if (segLen <= 0) continue;
+                Vector2 dir = (pEnd - pStart) / segLen;
+
+                for (float d = 0; d < segLen; d += step)
+                {
+                    Vector2 pt1 = pStart + dir * d;
+                    Vector2 pt2 = pStart + dir * Mathf.Min(d + 0.1f, segLen);
+                    painter.BeginPath();
+                    painter.MoveTo(pt1);
+                    painter.LineTo(pt2);
+                    painter.Stroke();
+                }
             }
         }
 
-        private static void DrawDashedOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static void DrawDashedOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
             float halfW = w * 0.5f;
-            Vector2 pTL = new Vector2(x0 + halfW, y0 + halfW);
-            Vector2 pTR = new Vector2(x1 - halfW, y0 + halfW);
-            Vector2 pBR = new Vector2(x1 - halfW, y1 - halfW);
-            Vector2 pBL = new Vector2(x0 + halfW, y1 - halfW);
+            float l = x0 + halfW;
+            float t = y0 + halfW;
+            float r = x1 - halfW;
+            float b = y1 - halfW;
 
-            DrawDashedEdge(painter, pTL, pTR, w, color);
-            DrawDashedEdge(painter, pTR, pBR, w, color);
-            DrawDashedEdge(painter, pBR, pBL, w, color);
-            DrawDashedEdge(painter, pBL, pTL, w, color);
-        }
-
-        private static void DrawDashedEdge(Painter2D painter, Vector2 start, Vector2 end, float w, Color color)
-        {
+            var poly = BuildOutlinePolyline(l, t, r, b, rtl, rtr, rbr, rbl);
             float dashLen = Mathf.Max(w * 3f, 6f);
             float gapLen = Mathf.Max(w * 2f, 4f);
             float step = dashLen + gapLen;
-            float totalLen = Vector2.Distance(start, end);
-            if (totalLen <= 0) return;
 
-            Vector2 dir = (end - start).normalized;
+            if (poly == null || poly.Count < 2) return;
             painter.strokeColor = color;
             painter.lineWidth = w;
             painter.lineCap = LineCap.Butt;
 
-            for (float d = 0; d < totalLen; d += step)
+            for (int i = 0; i < poly.Count; i++)
             {
-                Vector2 p1 = start + dir * d;
-                Vector2 p2 = start + dir * Mathf.Min(d + dashLen, totalLen);
-                painter.BeginPath();
-                painter.MoveTo(p1);
-                painter.LineTo(p2);
-                painter.Stroke();
+                Vector2 pStart = poly[i];
+                Vector2 pEnd = poly[(i + 1) % poly.Count];
+                float segLen = Vector2.Distance(pStart, pEnd);
+                if (segLen <= 0) continue;
+                Vector2 dir = (pEnd - pStart) / segLen;
+
+                for (float d = 0; d < segLen; d += step)
+                {
+                    Vector2 pt1 = pStart + dir * d;
+                    Vector2 pt2 = pStart + dir * Mathf.Min(d + dashLen, segLen);
+                    painter.BeginPath();
+                    painter.MoveTo(pt1);
+                    painter.LineTo(pt2);
+                    painter.Stroke();
+                }
             }
         }
 
-        private static void DrawDoubleOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static void DrawDoubleOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
             float subW = Mathf.Max(1f, w / 3f);
-            DrawSolidOutline(painter, x0, y0, x1, y1, subW, color);
-            DrawSolidOutline(painter, x0 + subW * 2f, y0 + subW * 2f, x1 - subW * 2f, y1 - subW * 2f, subW, color);
+            DrawSolidOutline(painter, x0, y0, x1, y1, subW, color, rtl, rtr, rbr, rbl);
+            DrawSolidOutline(painter, x0 + subW * 2f, y0 + subW * 2f, x1 - subW * 2f, y1 - subW * 2f, subW, color, Mathf.Max(0, rtl - subW * 2f), Mathf.Max(0, rtr - subW * 2f), Mathf.Max(0, rbr - subW * 2f), Mathf.Max(0, rbl - subW * 2f));
         }
 
-        private static void DrawGrooveOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static void DrawGrooveOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
             float subW = Mathf.Max(1f, w * 0.5f);
             Color dark = MultiplyColor(color, 0.5f);
             Color light = LightenColor(color, 0.4f);
-            DrawSolidOutline(painter, x0, y0, x1, y1, subW, dark);
-            DrawSolidOutline(painter, x0 + subW, y0 + subW, x1 - subW, y1 - subW, subW, light);
+            DrawSolidOutline(painter, x0, y0, x1, y1, subW, dark, rtl, rtr, rbr, rbl);
+            DrawSolidOutline(painter, x0 + subW, y0 + subW, x1 - subW, y1 - subW, subW, light, Mathf.Max(0, rtl - subW), Mathf.Max(0, rtr - subW), Mathf.Max(0, rbr - subW), Mathf.Max(0, rbl - subW));
         }
 
-        private static void DrawRidgeOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)
+        private static void DrawRidgeOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color, float rtl = 0, float rtr = 0, float rbr = 0, float rbl = 0)
         {
             float subW = Mathf.Max(1f, w * 0.5f);
             Color dark = MultiplyColor(color, 0.5f);
             Color light = LightenColor(color, 0.4f);
-            DrawSolidOutline(painter, x0, y0, x1, y1, subW, light);
-            DrawSolidOutline(painter, x0 + subW, y0 + subW, x1 - subW, y1 - subW, subW, dark);
+            DrawSolidOutline(painter, x0, y0, x1, y1, subW, light, rtl, rtr, rbr, rbl);
+            DrawSolidOutline(painter, x0 + subW, y0 + subW, x1 - subW, y1 - subW, subW, dark, Mathf.Max(0, rtl - subW), Mathf.Max(0, rtr - subW), Mathf.Max(0, rbr - subW), Mathf.Max(0, rbl - subW));
         }
 
         private static void DrawInsetOutline(Painter2D painter, float x0, float y0, float x1, float y1, float w, Color color)

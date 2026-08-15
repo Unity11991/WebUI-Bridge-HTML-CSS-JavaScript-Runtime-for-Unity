@@ -11,6 +11,14 @@ namespace WebUIBridge.Runtime.Style
         private readonly HashSet<string> _importantProperties = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyDictionary<string, string> Properties => _properties;
+        public int Length => _properties.Count;
+        public int Count => _properties.Count;
+        public bool ContainsKey(string key) => _properties.ContainsKey(key);
+        public string this[string propertyName]
+        {
+            get => GetPropertyValue(propertyName);
+            set => SetProperty(propertyName, value);
+        }
 
         public string CssText
         {

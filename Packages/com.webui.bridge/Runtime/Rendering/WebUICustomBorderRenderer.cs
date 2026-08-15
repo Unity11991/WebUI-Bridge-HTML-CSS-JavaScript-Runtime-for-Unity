@@ -46,6 +46,13 @@ namespace WebUIBridge.Runtime.Rendering
         private static readonly Dictionary<VisualElement, WebUIBorderData> _borderMap = new Dictionary<VisualElement, WebUIBorderData>();
         private static readonly HashSet<VisualElement> _registeredElements = new HashSet<VisualElement>();
 
+        public static WebUIBorderData GetBorderData(VisualElement ve)
+        {
+            if (ve == null) return null;
+            _borderMap.TryGetValue(ve, out var data);
+            return data;
+        }
+
         public static WebUIBorderData GetOrCreateBorderData(VisualElement ve)
         {
             if (!_borderMap.TryGetValue(ve, out var data))

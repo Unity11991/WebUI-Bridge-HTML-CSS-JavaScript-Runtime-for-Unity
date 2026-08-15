@@ -277,15 +277,20 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 if (string.IsNullOrWhiteSpace(textNode.Data))
                 {
-                    ve = new VisualElement();
+                    return null;
                 }
                 else
                 {
                     string cleanText = System.Text.RegularExpressions.Regex.Replace(textNode.Data, @"[\r\n\t]+", " ");
-                    cleanText = System.Text.RegularExpressions.Regex.Replace(cleanText, @" {2,}", " ").Trim();
-                    var label = new Label(cleanText);
+                    cleanText = System.Text.RegularExpressions.Regex.Replace(cleanText, @" {2,}", " ");
+                    bool startsWithSpace = textNode.Data.Length > 0 && char.IsWhiteSpace(textNode.Data[0]);
+                    bool endsWithSpace = textNode.Data.Length > 0 && char.IsWhiteSpace(textNode.Data[textNode.Data.Length - 1]);
+                    string trimmed = cleanText.Trim();
+                    string finalStr = (startsWithSpace ? " " : "") + trimmed + (endsWithSpace ? " " : "");
+                    var label = new Label(finalStr);
                     label.style.whiteSpace = WhiteSpace.Normal;
                     label.style.flexShrink = 1;
+                    label.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
                     ve = label;
                 }
             }
@@ -299,10 +304,58 @@ namespace WebUIBridge.Runtime.Rendering
             if (node is Element targetElem)
             {
                 targetElem.BoundVisualElement = ve;
+                ve.RegisterCallback<PointerEnterEvent>(e =>
+                {
+                    targetElem.IsHovered = true;
+                    targetElem.MarkStyleDirty();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
+                        if (comp != null)
+                        {
+                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                        }
+                    }
+                    string cursor = Events.WebUIEventSystem.GetElementCursor(targetElem, ve);
+                    if (!string.IsNullOrEmpty(cursor))
+                    {
+                        WebUICursorEngine.SetCursor(cursor);
+                    }
+                });
+
+                ve.RegisterCallback<PointerLeaveEvent>(e =>
+                {
+                    targetElem.IsHovered = false;
+                    targetElem.IsActive = false;
+                    targetElem.MarkStyleDirty();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
+                        if (comp != null)
+                        {
+                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                        }
+                    }
+                    WebUICursorEngine.ResetCursor();
+                });
             }
 
             // Render children
-            bool isTextLeafControl = ve is Label || ve is Button;
+            string nodeTag = (node is Element el) ? el.TagName.ToLowerInvariant() : "";
+            bool hasChildBlocksInLi = (nodeTag == "li" && node is Element liEl &&
+                liEl.ChildNodes.Any(c => c is Element ce && (ce.TagName.Equals("ul", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("div", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("p", StringComparison.OrdinalIgnoreCase))));
+
+            bool hasFormattedInlineText = (ve is Label || ve is Button) ||
+                ((nodeTag == "td" || nodeTag == "th" || nodeTag == "li" || nodeTag == "dd") &&
+                 node.ChildNodes.Count > 0 &&
+                 node.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))));
+
+            if (node is Element elemNode && elemNode.TagName.Equals("canvas", StringComparison.OrdinalIgnoreCase))
+            {
+                // Child nodes inside <canvas> are fallback content for unsupported browsers, do not render them in UI Toolkit.
+                return ve;
+            }
+
             foreach (var child in node.ChildNodes)
             {
                 if (child is CommentNode)
@@ -310,15 +363,54 @@ namespace WebUIBridge.Runtime.Rendering
                     continue; // HTML comments are documentation only and never rendered in UI Toolkit
                 }
 
-                if (isTextLeafControl && (child is TextNode || (child is Element childElem && IsTextFormattingTag(childElem.TagName))))
+                if (hasFormattedInlineText && (child is TextNode || (child is Element childElem && IsTextFormattingTag(childElem.TagName))))
                 {
                     continue; // Text & formatting elements are already formatted in the parent text container
+                }
+
+                if (hasChildBlocksInLi && (child is TextNode || (child is Element childElem2 && IsTextFormattingTag(childElem2.TagName))))
+                {
+                    continue; // Direct leading text in li was already rendered in liRow
                 }
 
                 var childVe = RenderNode(child, styleEngine, assetLoader);
                 if (childVe != null)
                 {
                     ve.Add(childVe);
+
+                    if (child is Element childEl)
+                    {
+                        string disp = "";
+                        string flt = "";
+                        if (styleEngine != null)
+                        {
+                            var childStyle = styleEngine.ResolveComputedStyle(childEl) as CSSStyleDeclaration;
+                            disp = childStyle?.GetPropertyValue("display")?.Trim().ToLowerInvariant() ?? "";
+                            flt = childStyle?.GetPropertyValue("float")?.Trim().ToLowerInvariant() ?? "";
+                        }
+                        if (string.IsNullOrEmpty(disp)) disp = childEl.InlineStyles.GetPropertyValue("display")?.Trim().ToLowerInvariant() ?? "";
+                        if (string.IsNullOrEmpty(flt)) flt = childEl.InlineStyles.GetPropertyValue("float")?.Trim().ToLowerInvariant() ?? "";
+
+                        if (disp == "inline-block" || disp == "inline-flex" || flt == "left" || flt == "right")
+                        {
+                            ve.style.flexDirection = FlexDirection.Row;
+                            ve.style.flexWrap = Wrap.Wrap;
+                            ve.style.alignItems = Align.FlexStart;
+                            childVe.style.alignSelf = Align.FlexStart;
+                            childVe.style.flexShrink = 0f;
+                            childVe.style.flexGrow = 0f;
+                        }
+                    }
+                }
+            }
+
+            if (node is Element elNode && styleEngine != null)
+            {
+                var comp = styleEngine.ResolveComputedStyle(elNode) as CSSStyleDeclaration;
+                string gridTemplate = comp?.GetPropertyValue("grid-template-columns") ?? elNode.InlineStyles.GetPropertyValue("grid-template-columns");
+                if (!string.IsNullOrEmpty(gridTemplate))
+                {
+                    WebUILayoutEngine.ApplyGridColumnsToChildren(ve, gridTemplate);
                 }
             }
 
@@ -353,13 +445,13 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h6":
                     var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    heading.style.marginBottom = 6;
-                    if (tag == "h1") heading.style.fontSize = 24;
-                    else if (tag == "h2") heading.style.fontSize = 20;
-                    else if (tag == "h3") heading.style.fontSize = 18;
-                    else if (tag == "h4") heading.style.fontSize = 16;
-                    else if (tag == "h5") heading.style.fontSize = 14;
-                    else heading.style.fontSize = 12;
+                    heading.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+                    if (tag == "h1") { heading.style.fontSize = 24; heading.style.marginTop = 18; heading.style.marginBottom = 18; }
+                    else if (tag == "h2") { heading.style.fontSize = 20; heading.style.marginTop = 16; heading.style.marginBottom = 16; }
+                    else if (tag == "h3") { heading.style.fontSize = 18; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
+                    else if (tag == "h4") { heading.style.fontSize = 16; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
+                    else if (tag == "h5") { heading.style.fontSize = 14; heading.style.marginTop = 12; heading.style.marginBottom = 12; }
+                    else { heading.style.fontSize = 12; heading.style.marginTop = 10; heading.style.marginBottom = 10; }
                     ve = heading;
                     break;
 
@@ -426,19 +518,9 @@ namespace WebUIBridge.Runtime.Rendering
                         textContainerLabel.style.whiteSpace = WhiteSpace.Normal;
                         textContainerLabel.style.flexShrink = 1;
                         textContainerLabel.style.fontSize = 14;
-                        var childA = elem.QuerySelector("a") ?? elem.ChildNodes.OfType<Element>().FirstOrDefault(c => c.TagName.Equals("a", StringComparison.OrdinalIgnoreCase));
-                        if (childA != null)
-                        {
-                            string childHref = childA.GetAttribute("href") ?? "";
-                            string childTarget = childA.GetAttribute("target");
-                            if (!string.IsNullOrEmpty(childHref))
-                            {
-                                textContainerLabel.RegisterCallback<ClickEvent>(evt =>
-                                {
-                                    HandleLinkClick(childHref, childTarget);
-                                });
-                            }
-                        }
+                        textContainerLabel.style.marginTop = 14;
+                        textContainerLabel.style.marginBottom = 14;
+                        textContainerLabel.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
                         ve = textContainerLabel;
                     }
                     else
@@ -447,6 +529,8 @@ namespace WebUIBridge.Runtime.Rendering
                         pBox.style.flexDirection = FlexDirection.Row;
                         pBox.style.flexWrap = Wrap.Wrap;
                         pBox.style.alignItems = Align.Center;
+                        pBox.style.marginTop = 14;
+                        pBox.style.marginBottom = 14;
                         ve = pBox;
                     }
                     break;
@@ -454,6 +538,7 @@ namespace WebUIBridge.Runtime.Rendering
                 case "label":
                     var labelVe = new Label(GetFormattedTextContent(elem, styleEngine));
                     labelVe.style.fontSize = 14;
+                    labelVe.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
                     string forId = elem.GetAttribute("for");
                     if (!string.IsNullOrEmpty(forId))
                     {
@@ -869,6 +954,7 @@ namespace WebUIBridge.Runtime.Rendering
                                 }
                                 if (tex != null)
                                 {
+                                    elem.ImageTexture = tex;
                                     img.image = tex;
                                 }
                                 else
@@ -955,18 +1041,251 @@ namespace WebUIBridge.Runtime.Rendering
                     break;
 
                 case "table":
-                    ve = RenderTableElement(elem, styleEngine, assetLoader);
+                    var tableBox = new VisualElement();
+                    tableBox.style.flexDirection = FlexDirection.Column;
+                    tableBox.style.width = Length.Percent(100);
+
+                    bool isTableBorderCollapse = false;
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                        string bc = comp?.GetPropertyValue("border-collapse") ?? "";
+                        if (bc.Equals("collapse", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isTableBorderCollapse = true;
+                        }
+                    }
+                    if (!isTableBorderCollapse && elem.InlineStyles.ContainsKey("border-collapse"))
+                    {
+                        if (elem.InlineStyles["border-collapse"].Equals("collapse", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isTableBorderCollapse = true;
+                        }
+                    }
+
+                    if (!isTableBorderCollapse)
+                    {
+                        float spacingX = 0f, spacingY = 0f;
+                        if (elem.HasAttribute("cellspacing") && float.TryParse(elem.GetAttribute("cellspacing").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cs))
+                        {
+                            spacingX = spacingY = cs;
+                        }
+
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                            string bs = comp?.GetPropertyValue("border-spacing") ?? elem.InlineStyles.GetPropertyValue("border-spacing");
+                            if (!string.IsNullOrEmpty(bs))
+                            {
+                                ParseBorderSpacing(bs, out float bsX, out float bsY);
+                                spacingX = bsX;
+                                spacingY = bsY;
+                            }
+                        }
+
+                        if (spacingX > 0 || spacingY > 0)
+                        {
+                            tableBox.style.paddingLeft = spacingX;
+                            tableBox.style.paddingRight = spacingX;
+                            tableBox.style.paddingTop = spacingY;
+                            tableBox.style.paddingBottom = spacingY;
+                        }
+                    }
+                    ve = tableBox;
                     break;
 
                 case "thead":
                 case "tbody":
                 case "tfoot":
+                    var tableSection = new VisualElement();
+                    tableSection.style.flexDirection = FlexDirection.Column;
+                    tableSection.style.width = Length.Percent(100);
+                    ve = tableSection;
+                    break;
+
                 case "tr":
+                    var trBox = new VisualElement();
+                    trBox.style.flexDirection = FlexDirection.Row;
+                    trBox.style.width = Length.Percent(100);
+                    trBox.style.minHeight = 24;
+
+                    Element? parentTableForTr = GetParentTable(elem);
+                    if (parentTableForTr != null)
+                    {
+                        bool isTrBorderCollapse = false;
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(parentTableForTr) as CSSStyleDeclaration;
+                            string bc = comp?.GetPropertyValue("border-collapse") ?? "";
+                            if (bc.Equals("collapse", StringComparison.OrdinalIgnoreCase)) isTrBorderCollapse = true;
+                        }
+                        if (!isTrBorderCollapse && parentTableForTr.InlineStyles.ContainsKey("border-collapse"))
+                        {
+                            if (parentTableForTr.InlineStyles["border-collapse"].Equals("collapse", StringComparison.OrdinalIgnoreCase)) isTrBorderCollapse = true;
+                        }
+
+                        if (!isTrBorderCollapse && elem.NextElementSibling != null)
+                        {
+                            float spacingY = 0f;
+                            if (parentTableForTr.HasAttribute("cellspacing") && float.TryParse(parentTableForTr.GetAttribute("cellspacing").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cs))
+                            {
+                                spacingY = cs;
+                            }
+                            if (styleEngine != null)
+                            {
+                                var comp = styleEngine.ResolveComputedStyle(parentTableForTr) as CSSStyleDeclaration;
+                                string bs = comp?.GetPropertyValue("border-spacing") ?? parentTableForTr.InlineStyles.GetPropertyValue("border-spacing");
+                                if (!string.IsNullOrEmpty(bs))
+                                {
+                                    ParseBorderSpacing(bs, out _, out float bsY);
+                                    spacingY = bsY;
+                                }
+                            }
+                            if (spacingY > 0)
+                            {
+                                trBox.style.marginBottom = spacingY;
+                            }
+                        }
+                    }
+                    ve = trBox;
+                    break;
+
                 case "th":
                 case "td":
+                    var cellBox = new VisualElement();
+                    cellBox.style.flexDirection = FlexDirection.Column;
+                    cellBox.style.justifyContent = Justify.Center;
+                    cellBox.style.flexGrow = 1;
+                    cellBox.style.flexShrink = 1;
+                    cellBox.style.flexBasis = 0;
+                    cellBox.style.minHeight = 24;
+
+                    if (elem.HasAttribute("colspan") && int.TryParse(elem.GetAttribute("colspan"), out int colspan) && colspan > 1)
+                    {
+                        cellBox.style.flexGrow = colspan;
+                    }
+
+                    if (tag == "th")
+                    {
+                        cellBox.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        cellBox.style.alignItems = Align.Center;
+                    }
+                    else
+                    {
+                        cellBox.style.alignItems = Align.FlexStart;
+                    }
+
+                    Element? parentTableForCell = GetParentTable(elem);
+                    if (parentTableForCell != null)
+                    {
+                        bool isCellBorderCollapse = false;
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(parentTableForCell) as CSSStyleDeclaration;
+                            string bc = comp?.GetPropertyValue("border-collapse") ?? "";
+                            if (bc.Equals("collapse", StringComparison.OrdinalIgnoreCase)) isCellBorderCollapse = true;
+                        }
+                        if (!isCellBorderCollapse && parentTableForCell.InlineStyles.ContainsKey("border-collapse"))
+                        {
+                            if (parentTableForCell.InlineStyles["border-collapse"].Equals("collapse", StringComparison.OrdinalIgnoreCase)) isCellBorderCollapse = true;
+                        }
+
+                        if (!isCellBorderCollapse && elem.NextElementSibling != null)
+                        {
+                            float spacingX = 0f;
+                            if (parentTableForCell.HasAttribute("cellspacing") && float.TryParse(parentTableForCell.GetAttribute("cellspacing").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cs))
+                            {
+                                spacingX = cs;
+                            }
+                            if (styleEngine != null)
+                            {
+                                var comp = styleEngine.ResolveComputedStyle(parentTableForCell) as CSSStyleDeclaration;
+                                string bs = comp?.GetPropertyValue("border-spacing") ?? parentTableForCell.InlineStyles.GetPropertyValue("border-spacing");
+                                if (!string.IsNullOrEmpty(bs))
+                                {
+                                    ParseBorderSpacing(bs, out float bsX, out _);
+                                    spacingX = bsX;
+                                }
+                            }
+                            if (spacingX > 0)
+                            {
+                                cellBox.style.marginRight = spacingX;
+                            }
+                        }
+
+                        int colIdx = GetCellColumnIndex(elem);
+                        var colDefs = GetTableColumnDefinitions(parentTableForCell, styleEngine);
+                        if (colDefs.TryGetValue(colIdx, out var colDef))
+                        {
+                            if (colDef.IsCollapsed)
+                            {
+                                cellBox.style.display = DisplayStyle.None;
+                                cellBox.style.visibility = Visibility.Hidden;
+                            }
+                            else if (colDef.Width.HasValue && colDef.Width.Value > 0)
+                            {
+                                int span = (elem.HasAttribute("colspan") && int.TryParse(elem.GetAttribute("colspan"), out int cs) && cs > 1) ? cs : 1;
+                                float totalWidth = 0f;
+                                for (int s = 0; s < span; s++)
+                                {
+                                    if (colDefs.TryGetValue(colIdx + s, out var spanColDef) && spanColDef.Width.HasValue && spanColDef.Width.Value > 0)
+                                    {
+                                        totalWidth += spanColDef.Width.Value;
+                                    }
+                                    else if (colDef.Width.HasValue)
+                                    {
+                                        totalWidth += colDef.Width.Value;
+                                    }
+                                }
+                                cellBox.style.width = totalWidth;
+                                cellBox.style.flexGrow = 0;
+                                cellBox.style.flexShrink = 0;
+                                cellBox.style.flexBasis = totalWidth;
+                            }
+                        }
+                    }
+
+                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                    {
+                        string formattedText = GetFormattedTextContent(elem, styleEngine);
+                        if (string.IsNullOrEmpty(formattedText) || string.IsNullOrWhiteSpace(formattedText))
+                        {
+                            formattedText = "\u00A0";
+                        }
+                        var cellLabel = new Label(formattedText);
+                        cellLabel.style.whiteSpace = WhiteSpace.Normal;
+                        if (tag == "th")
+                        {
+                            cellLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                            cellLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+                        }
+                        else
+                        {
+                            cellLabel.style.unityTextAlign = TextAnchor.MiddleLeft;
+                        }
+                        cellBox.Add(cellLabel);
+                    }
+                    else if (elem.ChildNodes.Count == 0)
+                    {
+                        var emptyLabel = new Label("\u00A0");
+                        emptyLabel.style.whiteSpace = WhiteSpace.Normal;
+                        cellBox.Add(emptyLabel);
+                    }
+                    ve = cellBox;
+                    break;
+
                 case "colgroup":
                 case "col":
                     ve = new VisualElement();
+                    ve.style.display = DisplayStyle.None;
+                    break;
+
+                case "caption":
+                    var captionLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                    captionLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    captionLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    captionLabel.style.marginBottom = 4;
+                    ve = captionLabel;
                     break;
 
                 case "icon":
@@ -1079,8 +1398,6 @@ namespace WebUIBridge.Runtime.Rendering
 
                 case "li":
                     var liBox = new VisualElement();
-                    liBox.style.flexDirection = FlexDirection.Row;
-                    liBox.style.alignItems = Align.Center;
                     liBox.style.marginBottom = 4;
 
                     Element? parentList = elem.ParentElement;
@@ -1100,36 +1417,128 @@ namespace WebUIBridge.Runtime.Rendering
                         liLstType = parentList.GetAttribute("list-style-type") ?? "";
                     }
 
-                    if (!liLstType.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    int nestingLevel = GetListNestingLevel(elem);
+                    bool isOrdered = parentList != null && parentList.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase);
+                    int idx = 1;
+                    if (isOrdered && parentList != null)
                     {
-                        bool isOrdered = parentList != null && parentList.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase);
-                        int idx = 1;
-                        if (isOrdered && parentList != null)
+                        foreach (var childNode in parentList.ChildNodes)
                         {
-                            foreach (var childNode in parentList.ChildNodes)
-                            {
-                                if (childNode == elem) break;
-                                if (childNode is Element eChild && eChild.TagName.Equals("li", StringComparison.OrdinalIgnoreCase)) idx++;
-                            }
+                            if (childNode == elem) break;
+                            if (childNode is Element eChild && eChild.TagName.Equals("li", StringComparison.OrdinalIgnoreCase)) idx++;
                         }
-                        string marker = isOrdered ? $"{idx}." : "•";
-                        var bullet = new Label(marker);
-                        bullet.style.marginRight = 6;
-                        bullet.style.color = new Color(0.2f, 0.2f, 0.2f);
-                        bullet.style.unityFontStyleAndWeight = FontStyle.Bold;
-                        liBox.Add(bullet);
                     }
 
-                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode))
+                    string marker = GetListMarker(liLstType, isOrdered, idx, nestingLevel);
+
+                    bool hasChildBlocks = elem.ChildNodes.Any(c => c is Element ce && (ce.TagName.Equals("ul", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("div", StringComparison.OrdinalIgnoreCase) || ce.TagName.Equals("p", StringComparison.OrdinalIgnoreCase)));
+
+                    if (hasChildBlocks)
                     {
-                        var liTextLabel = new Label(GetFormattedTextContent(elem, styleEngine));
-                        liBox.Add(liTextLabel);
+                        liBox.style.flexDirection = FlexDirection.Column;
+                        liBox.style.alignItems = Align.FlexStart;
+
+                        var liRow = new VisualElement();
+                        liRow.style.flexDirection = FlexDirection.Row;
+                        liRow.style.alignItems = Align.Center;
+
+                        if (!string.IsNullOrEmpty(marker))
+                        {
+                            var bullet = new Label(marker);
+                            bullet.style.marginRight = 6;
+                            bullet.style.color = new Color(0.2f, 0.2f, 0.2f);
+                            bullet.style.unityFontStyleAndWeight = FontStyle.Bold;
+                            liRow.Add(bullet);
+                        }
+
+                        string leadingText = GetDirectLeadingText(elem);
+                        if (!string.IsNullOrWhiteSpace(leadingText))
+                        {
+                            var liTextLabel = new Label(leadingText);
+                            liRow.Add(liTextLabel);
+                        }
+                        liBox.Add(liRow);
+                    }
+                    else
+                    {
+                        liBox.style.flexDirection = FlexDirection.Row;
+                        liBox.style.alignItems = Align.Center;
+
+                        if (!string.IsNullOrEmpty(marker))
+                        {
+                            var bullet = new Label(marker);
+                            bullet.style.marginRight = 6;
+                            bullet.style.color = new Color(0.2f, 0.2f, 0.2f);
+                            bullet.style.unityFontStyleAndWeight = FontStyle.Bold;
+                            liBox.Add(bullet);
+                        }
+
+                        if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                        {
+                            var liTextLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                            liBox.Add(liTextLabel);
+                        }
                     }
                     ve = liBox;
                     break;
 
+                case "div":
+                    var divBox = new VisualElement();
+                    divBox.style.flexDirection = FlexDirection.Column;
+                    divBox.style.display = DisplayStyle.Flex;
+                    ve = divBox;
+                    break;
+
+                case "i":
+                case "span":
+                    {
+                        if (WebUIBridge.Runtime.Fonts.WebUIIconEngine.IsIconElement(elem))
+                        {
+                            string icName = WebUIBridge.Runtime.Fonts.WebUIIconEngine.ExtractIconName(elem);
+                            string icChar = WebUIBridge.Runtime.Fonts.WebUIIconEngine.GetIconDisplayChar(icName);
+                            var iconLabel = new Label(icChar);
+                            iconLabel.style.fontSize = 16;
+                            iconLabel.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+                            WebUIBridge.Runtime.Fonts.WebUIIconEngine.ApplyIconStyles(elem, iconLabel, styleEngine);
+                            ve = iconLabel;
+                        }
+                        else if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                        {
+                            var spanLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                            spanLabel.style.whiteSpace = WhiteSpace.Normal;
+                            spanLabel.style.alignSelf = Align.Auto;
+                            spanLabel.style.flexShrink = 0;
+                            spanLabel.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+                            ve = spanLabel;
+                        }
+                        else
+                        {
+                            var spanBox = new VisualElement();
+                            spanBox.style.flexDirection = FlexDirection.Row;
+                            spanBox.style.alignItems = Align.Center;
+                            spanBox.style.alignSelf = Align.Auto;
+                            spanBox.style.flexShrink = 0;
+                            ve = spanBox;
+                        }
+                        break;
+                    }
+
                 case "html":
+                    ve = new VisualElement();
+                    ve.style.flexDirection = FlexDirection.Column;
+                    ve.style.width = Length.Percent(100);
+                    break;
+
                 case "body":
+                    ve = new VisualElement();
+                    ve.style.flexDirection = FlexDirection.Column;
+                    ve.style.width = Length.Percent(100);
+                    ve.style.marginTop = 8;
+                    ve.style.marginRight = 8;
+                    ve.style.marginBottom = 8;
+                    ve.style.marginLeft = 8;
+                    break;
+
                 case "article":
                 case "aside":
                 case "header":
@@ -1139,34 +1548,24 @@ namespace WebUIBridge.Runtime.Rendering
                 case "section":
                 case "figure":
                 case "figcaption":
-                case "div":
                     if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
                     {
                         var blockTextLabel = new Label(GetFormattedTextContent(elem, styleEngine));
                         blockTextLabel.style.whiteSpace = WhiteSpace.Normal;
                         blockTextLabel.style.flexShrink = 1;
+                        blockTextLabel.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
                         ve = blockTextLabel;
                     }
                     else
                     {
                         ve = new VisualElement();
                         ve.style.flexDirection = FlexDirection.Column;
-                        ve.style.width = Length.Percent(100);
                     }
-                    break;
-
-                case "span":
-                    ve = new VisualElement();
-                    ve.style.flexDirection = FlexDirection.Row;
                     break;
 
                 default:
                     ve = new VisualElement();
                     ve.style.flexDirection = IsBlockElement(elem.TagName) ? FlexDirection.Column : FlexDirection.Row;
-                    if (IsBlockElement(elem.TagName))
-                    {
-                        ve.style.width = Length.Percent(100);
-                    }
                     break;
             }
 
@@ -1253,12 +1652,13 @@ namespace WebUIBridge.Runtime.Rendering
         {
             if (string.IsNullOrEmpty(tag)) return false;
             string t = tag.ToLowerInvariant();
-            return t == "a" || t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
+            return t == "br" || t == "b" || t == "strong" || t == "i" || t == "em" ||
+                   t == "span" ||
                    t == "mark" || t == "small" || t == "del" || t == "s" ||
                    t == "ins" || t == "u" || t == "sub" || t == "sup" ||
-                   t == "abbr" || t == "address" || t == "bdo" || t == "blockquote" ||
+                   t == "abbr" || t == "bdo" ||
                    t == "cite" || t == "q" || t == "code" || t == "kbd" ||
-                   t == "samp" || t == "var" || t == "pre" || t == "span" ||
+                   t == "samp" || t == "var" ||
                    t == "acronym" || t == "big" || t == "dfn" || t == "time" || t == "tt";
         }
 
@@ -1271,7 +1671,15 @@ namespace WebUIBridge.Runtime.Rendering
             if (elem.ChildNodes.Count == 0)
             {
                 string text = elem.TextContent;
-                if (elemTag != "pre" && elemTag != "code")
+                if (WebUIBridge.Runtime.Fonts.WebUIIconEngine.IsIconElement(elem))
+                {
+                    string iconName = WebUIBridge.Runtime.Fonts.WebUIIconEngine.ExtractIconName(elem);
+                    if (!string.IsNullOrEmpty(iconName))
+                    {
+                        text = WebUIBridge.Runtime.Fonts.WebUIIconEngine.GetIconDisplayChar(iconName);
+                    }
+                }
+                else if (elemTag != "pre" && elemTag != "code")
                 {
                     text = System.Text.RegularExpressions.Regex.Replace(text, @"[\r\n\t]+", " ");
                     text = System.Text.RegularExpressions.Regex.Replace(text, @" {2,}", " ");
@@ -1304,6 +1712,13 @@ namespace WebUIBridge.Runtime.Rendering
                     {
                         sb.Append("\n");
                     }
+                    else if (WebUIBridge.Runtime.Fonts.WebUIIconEngine.IsIconElement(childElem))
+                    {
+                        string iconName = WebUIBridge.Runtime.Fonts.WebUIIconEngine.ExtractIconName(childElem);
+                        string iconChar = WebUIBridge.Runtime.Fonts.WebUIIconEngine.GetIconDisplayChar(iconName);
+                        string inner = WrapElementRichText(childElem, iconChar, engine);
+                        sb.Append(inner);
+                    }
                     else
                     {
                         string inner = GetFormattedTextContent(childElem, engine);
@@ -1320,6 +1735,26 @@ namespace WebUIBridge.Runtime.Rendering
 
             string tag = elem.TagName.ToLowerInvariant();
             string formatted = WrapRichText(tag, content);
+
+            if (WebUIBridge.Runtime.Fonts.WebUIIconEngine.IsIconElement(elem))
+            {
+                string iconName = WebUIBridge.Runtime.Fonts.WebUIIconEngine.ExtractIconName(elem);
+                if (!string.IsNullOrEmpty(iconName))
+                {
+                    formatted = WebUIBridge.Runtime.Fonts.WebUIIconEngine.GetIconDisplayChar(iconName);
+                }
+
+                if (elem.ClassList != null)
+                {
+                    if (elem.ClassList.Contains("fa-xs")) formatted = $"<size=70%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-sm")) formatted = $"<size=85%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-lg")) formatted = $"<size=133%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-2x")) formatted = $"<size=200%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-3x")) formatted = $"<size=300%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-4x")) formatted = $"<size=400%>{formatted}</size>";
+                    else if (elem.ClassList.Contains("fa-5x")) formatted = $"<size=500%>{formatted}</size>";
+                }
+            }
 
             Color? textColor = null;
             bool isBold = false;
@@ -1571,6 +2006,30 @@ namespace WebUIBridge.Runtime.Rendering
 
         private void ApplyComputedStylesToVisualElement(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine, IWebUIAssetLoader? assetLoader = null)
         {
+            // Apply colgroup / col styles to table cells before computed styles
+            string elemTag = elem.TagName.ToLowerInvariant();
+            if (elemTag == "td" || elemTag == "th")
+            {
+                Element? parentTable = GetParentTable(elem);
+                if (parentTable != null)
+                {
+                    int colIdx = GetCellColumnIndex(elem);
+                    var colDefs = GetTableColumnDefinitions(parentTable, styleEngine);
+                    if (colDefs.TryGetValue(colIdx, out var colDef))
+                    {
+                        if (colDef.IsCollapsed)
+                        {
+                            ve.style.display = DisplayStyle.None;
+                            ve.style.visibility = Visibility.Hidden;
+                        }
+                        else if (colDef.Style != null && colDef.Style.Length > 0)
+                        {
+                            WebUILayoutEngine.ApplyStyleToVisualElement(colDef.Style, ve, assetLoader);
+                        }
+                    }
+                }
+            }
+
             if (styleEngine != null)
             {
                 var computedStyle = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
@@ -1586,6 +2045,25 @@ namespace WebUIBridge.Runtime.Rendering
                 inlineDecl.SetProperty(style.Key, style.Value);
             }
             WebUILayoutEngine.ApplyStyleToVisualElement(inlineDecl, ve, assetLoader);
+
+            // Cellpadding fallback if no explicit cell padding
+            if (elemTag == "td" || elemTag == "th")
+            {
+                Element? parentTable = GetParentTable(elem);
+                if (parentTable != null && parentTable.HasAttribute("cellpadding"))
+                {
+                    if (float.TryParse(parentTable.GetAttribute("cellpadding").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cp))
+                    {
+                        if (ve.style.paddingTop.keyword == StyleKeyword.Null || (ve.style.paddingTop.value.value == 0 && ve.style.paddingBottom.value.value == 0 && ve.style.paddingLeft.value.value == 0 && ve.style.paddingRight.value.value == 0))
+                        {
+                            ve.style.paddingTop = cp;
+                            ve.style.paddingBottom = cp;
+                            ve.style.paddingLeft = cp;
+                            ve.style.paddingRight = cp;
+                        }
+                    }
+                }
+            }
 
             bool hasFloatedChild = false;
             foreach (var childNode in elem.ChildNodes)
@@ -1611,6 +2089,48 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 ve.style.flexDirection = FlexDirection.Row;
                 ve.style.flexWrap = Wrap.Wrap;
+            }
+
+            // Handle table cell border collapsing (border-collapse: collapse)
+            if (elemTag == "td" || elemTag == "th")
+            {
+                bool isBorderCollapse = false;
+                if (styleEngine != null)
+                {
+                    var comp = styleEngine.ResolveComputedStyle(elem) as CSSStyleDeclaration;
+                    string bc = comp?.GetPropertyValue("border-collapse") ?? "";
+                    if (bc.Equals("collapse", StringComparison.OrdinalIgnoreCase))
+                    {
+                        isBorderCollapse = true;
+                    }
+                }
+                if (!isBorderCollapse)
+                {
+                    Element? parentTable = GetParentTable(elem);
+                    if (parentTable != null && styleEngine != null)
+                    {
+                        var tableComp = styleEngine.ResolveComputedStyle(parentTable) as CSSStyleDeclaration;
+                        string bc = tableComp?.GetPropertyValue("border-collapse") ?? "";
+                        if (bc.Equals("collapse", StringComparison.OrdinalIgnoreCase))
+                        {
+                            isBorderCollapse = true;
+                        }
+                    }
+                }
+
+                if (isBorderCollapse)
+                {
+                    // Collapse adjacent vertical cell borders
+                    if (elem.PreviousElementSibling != null)
+                    {
+                        ve.style.borderLeftWidth = 0;
+                    }
+                    // Collapse adjacent horizontal row borders
+                    if (elem.ParentElement is Element rowElem && !IsFirstTableRow(rowElem))
+                    {
+                        ve.style.borderTopWidth = 0;
+                    }
+                }
             }
         }
 
@@ -1940,127 +2460,228 @@ namespace WebUIBridge.Runtime.Rendering
             }
         }
 
-        private VisualElement RenderTableElement(Element tableElem, IWebUIStyleEngine? styleEngine, IWebUIAssetLoader? assetLoader)
+        private static Element? GetParentTable(Element elem)
         {
-            var tableBox = new VisualElement();
-            tableBox.style.flexDirection = FlexDirection.Column;
-            tableBox.style.backgroundColor = new Color(0.12f, 0.16f, 0.23f);
-            tableBox.style.borderTopWidth = 1;
-            tableBox.style.borderBottomWidth = 1;
-            tableBox.style.borderLeftWidth = 1;
-            tableBox.style.borderRightWidth = 1;
-            tableBox.style.borderTopColor = new Color(0.28f, 0.33f, 0.41f);
-            tableBox.style.borderBottomColor = new Color(0.28f, 0.33f, 0.41f);
-            tableBox.style.borderLeftColor = new Color(0.28f, 0.33f, 0.41f);
-            tableBox.style.borderRightColor = new Color(0.28f, 0.33f, 0.41f);
-            tableBox.style.borderTopLeftRadius = 8;
-            tableBox.style.borderTopRightRadius = 8;
-            tableBox.style.borderBottomLeftRadius = 8;
-            tableBox.style.borderBottomRightRadius = 8;
-            tableBox.style.marginTop = 10;
-            tableBox.style.marginBottom = 10;
+            var cur = elem.ParentElement;
+            while (cur != null)
+            {
+                if (cur.TagName.Equals("table", StringComparison.OrdinalIgnoreCase)) return cur;
+                cur = cur.ParentElement;
+            }
+            return null;
+        }
 
-            var colWidths = new List<float>();
+        private static bool IsFirstTableRow(Element rowElem)
+        {
+            if (rowElem.PreviousElementSibling != null) return false;
+            var parent = rowElem.ParentElement;
+            if (parent != null)
+            {
+                string pTag = parent.TagName.ToLowerInvariant();
+                if (pTag == "tbody" || pTag == "tfoot")
+                {
+                    if (parent.PreviousElementSibling != null) return false;
+                }
+            }
+            return true;
+        }
+
+        private class ColumnStyleDefinition
+        {
+            public float? Width;
+            public bool IsCollapsed;
+            public CSSStyleDeclaration Style = new CSSStyleDeclaration();
+        }
+
+        private static void ParseBorderSpacing(string input, out float spacingX, out float spacingY)
+        {
+            spacingX = 0f;
+            spacingY = 0f;
+            if (string.IsNullOrWhiteSpace(input)) return;
+            string[] parts = input.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 1 && float.TryParse(parts[0].Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float s))
+            {
+                spacingX = spacingY = s;
+            }
+            else if (parts.Length >= 2 &&
+                     float.TryParse(parts[0].Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sx) &&
+                     float.TryParse(parts[1].Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sy))
+            {
+                spacingX = sx;
+                spacingY = sy;
+            }
+        }
+
+        private static Dictionary<int, ColumnStyleDefinition> GetTableColumnDefinitions(Element tableElem, IWebUIStyleEngine? styleEngine)
+        {
+            var colMap = new Dictionary<int, ColumnStyleDefinition>();
+            int colIndex = 0;
 
             foreach (var child in tableElem.ChildNodes)
             {
                 if (child is Element colGroupElem && colGroupElem.TagName.Equals("colgroup", StringComparison.OrdinalIgnoreCase))
                 {
+                    var colGroupStyle = new CSSStyleDeclaration();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(colGroupElem) as CSSStyleDeclaration;
+                        if (comp != null) colGroupStyle.Merge(comp);
+                    }
+                    foreach (var inline in colGroupElem.InlineStyles)
+                    {
+                        colGroupStyle.SetProperty(inline.Key, inline.Value);
+                    }
+
+                    bool isColGroupCollapsed = false;
+                    string cgVis = colGroupStyle.GetPropertyValue("visibility");
+                    string cgDisp = colGroupStyle.GetPropertyValue("display");
+                    if (cgVis.Equals("collapse", StringComparison.OrdinalIgnoreCase) ||
+                        cgVis.Equals("hidden", StringComparison.OrdinalIgnoreCase) ||
+                        cgDisp.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        isColGroupCollapsed = true;
+                    }
+
+                    bool hasColChildren = false;
                     foreach (var colChild in colGroupElem.ChildNodes)
                     {
                         if (colChild is Element colElem && colElem.TagName.Equals("col", StringComparison.OrdinalIgnoreCase))
                         {
-                            if (colElem.HasAttribute("width") && float.TryParse(colElem.GetAttribute("width").Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cWidth))
+                            hasColChildren = true;
+                            int span = 1;
+                            if (colElem.HasAttribute("span") && int.TryParse(colElem.GetAttribute("span"), out int sVal))
                             {
-                                colWidths.Add(cWidth);
+                                span = Math.Max(1, sVal);
+                            }
+
+                            var colStyle = new CSSStyleDeclaration();
+                            colStyle.Merge(colGroupStyle);
+                            if (styleEngine != null)
+                            {
+                                var comp = styleEngine.ResolveComputedStyle(colElem) as CSSStyleDeclaration;
+                                if (comp != null) colStyle.Merge(comp);
+                            }
+                            foreach (var inline in colElem.InlineStyles)
+                            {
+                                colStyle.SetProperty(inline.Key, inline.Value);
+                            }
+
+                            bool isColCollapsed = isColGroupCollapsed;
+                            string cVis = colStyle.GetPropertyValue("visibility");
+                            string cDisp = colStyle.GetPropertyValue("display");
+                            if (cVis.Equals("collapse", StringComparison.OrdinalIgnoreCase) ||
+                                cVis.Equals("hidden", StringComparison.OrdinalIgnoreCase) ||
+                                cDisp.Equals("none", StringComparison.OrdinalIgnoreCase))
+                            {
+                                isColCollapsed = true;
+                            }
+                            else if (cVis.Equals("visible", StringComparison.OrdinalIgnoreCase))
+                            {
+                                isColCollapsed = false;
+                            }
+
+                            float? w = null;
+                            string wAttr = colElem.GetAttribute("width") ?? colStyle.GetPropertyValue("width");
+                            if (!string.IsNullOrEmpty(wAttr) && float.TryParse(wAttr.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsedW))
+                            {
+                                w = parsedW;
+                            }
+
+                            var def = new ColumnStyleDefinition { Width = w, IsCollapsed = isColCollapsed, Style = colStyle };
+                            for (int i = 0; i < span; i++)
+                            {
+                                colMap[colIndex++] = def;
                             }
                         }
                     }
-                }
-            }
 
-            var rowElements = new List<Element>();
-            CollectTableRows(tableElem, rowElements);
-
-            int rowIndex = 0;
-            foreach (var rowElem in rowElements)
-            {
-                var rowBox = new VisualElement();
-                rowBox.style.flexDirection = FlexDirection.Row;
-                rowBox.style.backgroundColor = rowIndex % 2 == 0 ? new Color(0.12f, 0.16f, 0.23f) : new Color(0.06f, 0.09f, 0.16f);
-
-                int colIndex = 0;
-                foreach (var cellNode in rowElem.ChildNodes)
-                {
-                    if (cellNode is Element cellElem && (cellElem.TagName.Equals("td", StringComparison.OrdinalIgnoreCase) || cellElem.TagName.Equals("th", StringComparison.OrdinalIgnoreCase)))
+                    if (!hasColChildren)
                     {
-                        bool isHeader = cellElem.TagName.Equals("th", StringComparison.OrdinalIgnoreCase);
-
-                        int colspan = 1;
-                        if (cellElem.HasAttribute("colspan") && int.TryParse(cellElem.GetAttribute("colspan"), out int cSpan))
+                        int span = 1;
+                        if (colGroupElem.HasAttribute("span") && int.TryParse(colGroupElem.GetAttribute("span"), out int sVal))
                         {
-                            colspan = Mathf.Max(1, cSpan);
+                            span = Math.Max(1, sVal);
                         }
 
-                        var cellVe = new VisualElement();
-                        cellVe.style.paddingLeft = 10;
-                        cellVe.style.paddingRight = 10;
-                        cellVe.style.paddingTop = 8;
-                        cellVe.style.paddingBottom = 8;
-                        cellVe.style.flexGrow = colspan;
-
-                        if (colIndex < colWidths.Count)
+                        float? w = null;
+                        string wAttr = colGroupElem.GetAttribute("width") ?? colGroupStyle.GetPropertyValue("width");
+                        if (!string.IsNullOrEmpty(wAttr) && float.TryParse(wAttr.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsedW))
                         {
-                            cellVe.style.width = colWidths[colIndex] * colspan;
+                            w = parsedW;
                         }
 
-                        if (isHeader)
+                        var def = new ColumnStyleDefinition { Width = w, IsCollapsed = isColGroupCollapsed, Style = colGroupStyle };
+                        for (int i = 0; i < span; i++)
                         {
-                            cellVe.style.backgroundColor = new Color(0.2f, 0.25f, 0.33f);
-                            cellVe.style.borderBottomWidth = 2;
-                            cellVe.style.borderBottomColor = new Color(0.28f, 0.33f, 0.41f);
-                            var headerLabel = new Label(GetFormattedTextContent(cellElem));
-                            headerLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
-                            headerLabel.style.color = new Color(0.22f, 0.74f, 0.97f);
-                            cellVe.Add(headerLabel);
+                            colMap[colIndex++] = def;
                         }
-                        else
-                        {
-                            cellVe.style.borderBottomWidth = 1;
-                            cellVe.style.borderBottomColor = new Color(0.2f, 0.25f, 0.33f);
-                            var cellLabel = new Label(GetFormattedTextContent(cellElem));
-                            cellVe.Add(cellLabel);
-                        }
-
-                        rowBox.Add(cellVe);
-                        colIndex += colspan;
                     }
                 }
+                else if (child is Element colElem && colElem.TagName.Equals("col", StringComparison.OrdinalIgnoreCase))
+                {
+                    int span = 1;
+                    if (colElem.HasAttribute("span") && int.TryParse(colElem.GetAttribute("span"), out int sVal))
+                    {
+                        span = Math.Max(1, sVal);
+                    }
 
-                tableBox.Add(rowBox);
-                rowIndex++;
+                    var colStyle = new CSSStyleDeclaration();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(colElem) as CSSStyleDeclaration;
+                        if (comp != null) colStyle.Merge(comp);
+                    }
+                    foreach (var inline in colElem.InlineStyles)
+                    {
+                        colStyle.SetProperty(inline.Key, inline.Value);
+                    }
+
+                    bool isColCollapsed = false;
+                    string cVis = colStyle.GetPropertyValue("visibility");
+                    string cDisp = colStyle.GetPropertyValue("display");
+                    if (cVis.Equals("collapse", StringComparison.OrdinalIgnoreCase) ||
+                        cVis.Equals("hidden", StringComparison.OrdinalIgnoreCase) ||
+                        cDisp.Equals("none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        isColCollapsed = true;
+                    }
+
+                    float? w = null;
+                    string wAttr = colElem.GetAttribute("width") ?? colStyle.GetPropertyValue("width");
+                    if (!string.IsNullOrEmpty(wAttr) && float.TryParse(wAttr.Replace("px", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float parsedW))
+                    {
+                        w = parsedW;
+                    }
+
+                    var def = new ColumnStyleDefinition { Width = w, IsCollapsed = isColCollapsed, Style = colStyle };
+                    for (int i = 0; i < span; i++)
+                    {
+                        colMap[colIndex++] = def;
+                    }
+                }
             }
 
-            return tableBox;
+            return colMap;
         }
 
-        private static void CollectTableRows(Element parent, List<Element> rows)
+        private static int GetCellColumnIndex(Element cellElem)
         {
-            foreach (var child in parent.ChildNodes)
+            if (cellElem.ParentElement == null) return -1;
+            int idx = 0;
+            foreach (var sibling in cellElem.ParentElement.ChildNodes)
             {
-                if (child is Element elem)
+                if (sibling == cellElem) return idx;
+                if (sibling is Element sElem && (sElem.TagName.Equals("td", StringComparison.OrdinalIgnoreCase) || sElem.TagName.Equals("th", StringComparison.OrdinalIgnoreCase)))
                 {
-                    string tag = elem.TagName.ToLowerInvariant();
-                    if (tag == "tr")
+                    int span = 1;
+                    if (sElem.HasAttribute("colspan") && int.TryParse(sElem.GetAttribute("colspan"), out int cs))
                     {
-                        rows.Add(elem);
+                        span = Math.Max(1, cs);
                     }
-                    else if (tag == "thead" || tag == "tbody" || tag == "tfoot")
-                    {
-                        CollectTableRows(elem, rows);
-                    }
+                    idx += span;
                 }
             }
+            return idx;
         }
 
         private VisualElement RenderListElement(Element listElem, bool isOrdered)
@@ -2178,6 +2799,107 @@ namespace WebUIBridge.Runtime.Rendering
             {
                 UnityEngine.Application.OpenURL(href);
             }
+        }
+
+        private static int GetListNestingLevel(Element? elem)
+        {
+            int level = 0;
+            var cur = elem;
+            while (cur != null)
+            {
+                if (cur.TagName.Equals("ul", StringComparison.OrdinalIgnoreCase) || cur.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase))
+                {
+                    level++;
+                }
+                cur = cur.ParentElement;
+            }
+            return Math.Max(1, level);
+        }
+
+        private static string GetListMarker(string listStyleType, bool isOrdered, int index, int nestingLevel)
+        {
+            string type = (listStyleType ?? "").Trim().ToLowerInvariant();
+            if (type == "none") return string.Empty;
+
+            if (isOrdered)
+            {
+                switch (type)
+                {
+                    case "decimal-leading-zero":
+                        return $"{index:D2}.";
+                    case "lower-roman":
+                        return $"{ToRoman(index).ToLowerInvariant()}.";
+                    case "upper-roman":
+                        return $"{ToRoman(index)}.";
+                    case "lower-alpha":
+                    case "lower-latin":
+                        return $"{(char)('a' + (index - 1) % 26)}.";
+                    case "upper-alpha":
+                    case "upper-latin":
+                        return $"{(char)('A' + (index - 1) % 26)}.";
+                    default:
+                        return $"{index}.";
+                }
+            }
+            else
+            {
+                switch (type)
+                {
+                    case "circle":
+                        return "○";
+                    case "square":
+                        return "■";
+                    case "disc":
+                        return "•";
+                    default:
+                        if (nestingLevel == 2) return "○";
+                        if (nestingLevel >= 3) return "■";
+                        return "•";
+                }
+            }
+        }
+
+        private static string ToRoman(int number)
+        {
+            if (number < 1) return number.ToString();
+            string[] thousands = { "", "M", "MM", "MMM" };
+            string[] hundreds = { "", "C", "CC", "CCC", "CD", "D", "DC", "DCC", "DCCC", "CM" };
+            string[] tens = { "", "X", "XX", "XXX", "XL", "L", "LX", "LXX", "LXXX", "XC" };
+            string[] ones = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX" };
+
+            int m = (number / 1000) % 4;
+            int c = (number % 1000) / 100;
+            int x = (number % 100) / 10;
+            int i = number % 10;
+
+            return thousands[m] + hundreds[c] + tens[x] + ones[i];
+        }
+
+        private static string GetDirectLeadingText(Element elem)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var child in elem.ChildNodes)
+            {
+                if (child is TextNode tn)
+                {
+                    sb.Append(tn.Data);
+                }
+                else if (child is Element ce)
+                {
+                    if (ce.TagName.Equals("ul", StringComparison.OrdinalIgnoreCase) ||
+                        ce.TagName.Equals("ol", StringComparison.OrdinalIgnoreCase) ||
+                        ce.TagName.Equals("div", StringComparison.OrdinalIgnoreCase) ||
+                        ce.TagName.Equals("p", StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+                    sb.Append(ce.TextContent);
+                }
+            }
+            string result = sb.ToString();
+            result = System.Text.RegularExpressions.Regex.Replace(result, @"[\r\n\t]+", " ");
+            result = System.Text.RegularExpressions.Regex.Replace(result, @" {2,}", " ");
+            return result.Trim();
         }
 
         public void Dispose()

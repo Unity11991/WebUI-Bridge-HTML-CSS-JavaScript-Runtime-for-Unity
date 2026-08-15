@@ -27,16 +27,7 @@ namespace WebUIBridge.Runtime.Style
                 return false;
             }
 
-            // Pseudo-class handling (e.g. :hover, :disabled, :active)
-            string selector = SelectorText;
-            if (selector.Contains(":disabled") && !element.HasAttribute("disabled")) return false;
-            if (selector.Contains(":"))
-            {
-                int colonIndex = selector.IndexOf(':');
-                selector = selector.Substring(0, colonIndex);
-            }
-
-            return SelectorEngine.MatchesSelector(element, selector);
+            return SelectorEngine.MatchesSelector(element, SelectorText);
         }
 
         private static CSSSpecificity CalculateSpecificity(string selector)

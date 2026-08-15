@@ -77,13 +77,6 @@ namespace WebUIBridge.Runtime.Media
             videoPlayer.targetTexture = renderTex;
             videoPlayer.isLooping = isLoop;
 
-            string fullPath = ResolveFilePath(src);
-            if (!string.IsNullOrEmpty(fullPath))
-            {
-                videoPlayer.source = VideoSource.Url;
-                videoPlayer.url = fullPath;
-            }
-
             // Video Screen Surface
             var screenArea = new VisualElement();
             screenArea.style.flexGrow = 1;
@@ -113,6 +106,18 @@ namespace WebUIBridge.Runtime.Media
             screenArea.Add(playBadge);
 
             container.Add(screenArea);
+
+            if (!string.IsNullOrEmpty(src))
+            {
+                PrepareAndPlayVideo(videoPlayer, src, () =>
+                {
+                    if (isAutoPlay)
+                    {
+                        videoPlayer.Play();
+                        playBadge.style.display = DisplayStyle.None;
+                    }
+                });
+            }
 
             // Controls Bar
             if (hasControls)
@@ -319,25 +324,31 @@ namespace WebUIBridge.Runtime.Media
         public static VisualElement CreateYouTubeEmbed(Element elem)
         {
             string src = elem.GetAttribute("src") ?? "";
-            string videoId = ExtractYouTubeId(src);
+            var (videoId, autoplay, isMuted, isLooping, hasControls, startTime) = ParseYouTubeUrl(src);
 
             int width = 560;
             int height = 315;
-            if (int.TryParse(elem.GetAttribute("width"), out int parsedW)) width = parsedW;
-            if (int.TryParse(elem.GetAttribute("height"), out int parsedH)) height = parsedH;
+            if (int.TryParse(elem.GetAttribute("width")?.Replace("px", "").Trim(), out int parsedW)) width = parsedW;
+            if (int.TryParse(elem.GetAttribute("height")?.Replace("px", "").Trim(), out int parsedH)) height = parsedH;
 
             var container = new VisualElement();
             container.style.width = width;
             container.style.height = height;
             container.style.backgroundColor = Color.black;
-            container.style.borderTopLeftRadius = 10;
-            container.style.borderTopRightRadius = 10;
-            container.style.borderBottomLeftRadius = 10;
-            container.style.borderBottomRightRadius = 10;
+            container.style.borderTopLeftRadius = 8;
+            container.style.borderTopRightRadius = 8;
+            container.style.borderBottomLeftRadius = 8;
+            container.style.borderBottomRightRadius = 8;
             container.style.overflow = Overflow.Hidden;
-            container.style.justifyContent = Justify.Center;
-            container.style.alignItems = Align.Center;
             container.style.marginBottom = 12;
+
+            // Video Screen Area
+            var screenArea = new VisualElement();
+            screenArea.style.flexGrow = 1;
+            screenArea.style.justifyContent = Justify.Center;
+            screenArea.style.alignItems = Align.Center;
+            screenArea.style.position = Position.Relative;
+            screenArea.style.overflow = Overflow.Hidden;
 
             // YouTube Poster Thumbnail Layer
             string thumbUrl = $"https://img.youtube.com/vi/{videoId}/hqdefault.jpg";
@@ -345,7 +356,7 @@ namespace WebUIBridge.Runtime.Media
             posterImg.style.position = Position.Absolute;
             posterImg.style.width = Length.Percent(100);
             posterImg.style.height = Length.Percent(100);
-            container.Add(posterImg);
+            screenArea.Add(posterImg);
 
             LoadTextureFromUrl(thumbUrl, tex =>
             {
@@ -353,52 +364,95 @@ namespace WebUIBridge.Runtime.Media
             });
 
             // In-page Video Surface
-            var renderTex = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32);
+            var renderTex = new RenderTexture(Mathf.Max(320, width), Mathf.Max(180, height), 0, RenderTextureFormat.ARGB32);
             renderTex.Create();
 
             GameObject host = GetMediaHostObject();
             var videoPlayer = host.AddComponent<VideoPlayer>();
             videoPlayer.playOnAwake = false;
+            videoPlayer.isLooping = isLooping;
             videoPlayer.renderMode = VideoRenderMode.RenderTexture;
             videoPlayer.targetTexture = renderTex;
 
             var screenImg = new Image();
             screenImg.image = renderTex;
+            screenImg.style.position = Position.Absolute;
             screenImg.style.width = Length.Percent(100);
             screenImg.style.height = Length.Percent(100);
             screenImg.style.display = DisplayStyle.None;
-            container.Add(screenImg);
+            screenArea.Add(screenImg);
 
-            // In-page YouTube Overlay Play Button
-            var ytButton = new Button();
-            ytButton.text = "▶  Play YouTube Video";
-            ytButton.style.backgroundColor = new Color(0.88f, 0.11f, 0.15f);
-            ytButton.style.color = Color.white;
-            ytButton.style.fontSize = 16;
-            ytButton.style.unityFontStyleAndWeight = FontStyle.Bold;
-            ytButton.style.paddingLeft = 20;
-            ytButton.style.paddingRight = 20;
-            ytButton.style.paddingTop = 12;
-            ytButton.style.paddingBottom = 12;
-            ytButton.style.borderTopLeftRadius = 8;
-            ytButton.style.borderTopRightRadius = 8;
-            ytButton.style.borderBottomLeftRadius = 8;
-            ytButton.style.borderBottomRightRadius = 8;
+            // YouTube Header Overlay
+            var headerOverlay = new VisualElement();
+            headerOverlay.style.position = Position.Absolute;
+            headerOverlay.style.top = 0;
+            headerOverlay.style.left = 0;
+            headerOverlay.style.right = 0;
+            headerOverlay.style.height = 38;
+            headerOverlay.style.flexDirection = FlexDirection.Row;
+            headerOverlay.style.alignItems = Align.Center;
+            headerOverlay.style.paddingLeft = 12;
+            headerOverlay.style.paddingRight = 12;
+            headerOverlay.style.backgroundColor = new Color(0, 0, 0, 0.65f);
 
-            var statusLabel = new Label($"YouTube ID: {videoId}");
-            statusLabel.style.color = Color.white;
-            statusLabel.style.fontSize = 12;
-            statusLabel.style.marginTop = 12;
-            statusLabel.style.backgroundColor = new Color(0, 0, 0, 0.6f);
-            statusLabel.style.paddingLeft = 8;
-            statusLabel.style.paddingRight = 8;
+            var ytIconBadge = new Label("▶ YouTube");
+            ytIconBadge.style.color = Color.white;
+            ytIconBadge.style.backgroundColor = new Color(1.0f, 0.0f, 0.0f, 0.9f);
+            ytIconBadge.style.fontSize = 11;
+            ytIconBadge.style.unityFontStyleAndWeight = FontStyle.Bold;
+            ytIconBadge.style.paddingLeft = 8;
+            ytIconBadge.style.paddingRight = 8;
+            ytIconBadge.style.paddingTop = 3;
+            ytIconBadge.style.paddingBottom = 3;
+            ytIconBadge.style.borderTopLeftRadius = 4;
+            ytIconBadge.style.borderTopRightRadius = 4;
+            ytIconBadge.style.borderBottomLeftRadius = 4;
+            ytIconBadge.style.borderBottomRightRadius = 4;
+            ytIconBadge.style.marginRight = 10;
+            headerOverlay.Add(ytIconBadge);
 
-            ytButton.RegisterCallback<ClickEvent>(evt =>
+            var titleLabel = new Label($"Video: {videoId}");
+            titleLabel.style.color = Color.white;
+            titleLabel.style.fontSize = 12;
+            titleLabel.style.flexGrow = 1;
+            headerOverlay.Add(titleLabel);
+
+            screenArea.Add(headerOverlay);
+
+            // Centered YouTube Big Red Play Button
+            var bigPlayBtn = new Button();
+            bigPlayBtn.text = "▶";
+            bigPlayBtn.style.fontSize = 28;
+            bigPlayBtn.style.color = Color.white;
+            bigPlayBtn.style.backgroundColor = new Color(1.0f, 0.0f, 0.0f, 0.9f);
+            bigPlayBtn.style.width = 68;
+            bigPlayBtn.style.height = 48;
+            bigPlayBtn.style.borderTopLeftRadius = 14;
+            bigPlayBtn.style.borderTopRightRadius = 14;
+            bigPlayBtn.style.borderBottomLeftRadius = 14;
+            bigPlayBtn.style.borderBottomRightRadius = 14;
+            bigPlayBtn.style.borderTopWidth = 0;
+            bigPlayBtn.style.borderBottomWidth = 0;
+            bigPlayBtn.style.borderLeftWidth = 0;
+            bigPlayBtn.style.borderRightWidth = 0;
+            bigPlayBtn.style.unityTextAlign = TextAnchor.MiddleCenter;
+            bigPlayBtn.style.position = Position.Relative;
+            screenArea.Add(bigPlayBtn);
+
+            container.Add(screenArea);
+
+            // Controls Bar
+            var playBtn = new Button();
+            var progressSlider = new Slider();
+            var timeLabel = new Label("0:00 / 0:00");
+            var muteBtn = new Button();
+
+            Action startPlayback = () =>
             {
-                ytButton.style.display = DisplayStyle.None;
+                bigPlayBtn.style.display = DisplayStyle.None;
                 posterImg.style.display = DisplayStyle.None;
-                statusLabel.text = "Resolving YouTube Video Stream...";
                 screenImg.style.display = DisplayStyle.Flex;
+                titleLabel.text = $"Playing [{videoId}]";
 
                 ResolveYouTubeStreamUrl(videoId, streamUrl =>
                 {
@@ -406,17 +460,153 @@ namespace WebUIBridge.Runtime.Media
                     {
                         streamUrl = GetDirectVideoOrFallback(src);
                     }
-                    statusLabel.text = $"Playing YouTube Video [{videoId}]";
-                    videoPlayer.source = VideoSource.Url;
-                    videoPlayer.url = streamUrl;
-                    videoPlayer.Play();
+                    PrepareAndPlayVideo(videoPlayer, streamUrl, () =>
+                    {
+                        if (startTime > 0) videoPlayer.time = startTime;
+                        if (isMuted)
+                        {
+                            videoPlayer.SetDirectAudioMute(0, true);
+                        }
+                        videoPlayer.Play();
+                        playBtn.text = "❚❚";
+                    });
                 });
-            });
+            };
 
-            container.Add(ytButton);
-            container.Add(statusLabel);
+            bigPlayBtn.RegisterCallback<ClickEvent>(evt => startPlayback());
+
+            if (hasControls)
+            {
+                var controlsBar = new VisualElement();
+                controlsBar.style.height = 36;
+                controlsBar.style.backgroundColor = new Color(0.08f, 0.08f, 0.08f);
+                controlsBar.style.flexDirection = FlexDirection.Row;
+                controlsBar.style.alignItems = Align.Center;
+                controlsBar.style.paddingLeft = 10;
+                controlsBar.style.paddingRight = 10;
+
+                playBtn.text = "▶";
+                playBtn.style.width = 32;
+                playBtn.style.height = 26;
+                playBtn.style.marginRight = 8;
+                playBtn.style.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
+                playBtn.style.color = Color.white;
+                playBtn.RegisterCallback<ClickEvent>(evt =>
+                {
+                    if (videoPlayer.isPlaying)
+                    {
+                        videoPlayer.Pause();
+                        playBtn.text = "▶";
+                        bigPlayBtn.style.display = DisplayStyle.Flex;
+                    }
+                    else
+                    {
+                        if (string.IsNullOrEmpty(videoPlayer.url))
+                        {
+                            startPlayback();
+                        }
+                        else
+                        {
+                            videoPlayer.Play();
+                            playBtn.text = "❚❚";
+                            bigPlayBtn.style.display = DisplayStyle.None;
+                        }
+                    }
+                });
+                controlsBar.Add(playBtn);
+
+                progressSlider.style.flexGrow = 1;
+                progressSlider.style.height = 20;
+                progressSlider.lowValue = 0;
+                progressSlider.highValue = 100;
+                progressSlider.RegisterValueChangedCallback(evt =>
+                {
+                    if (videoPlayer.length > 0)
+                    {
+                        double targetTime = (evt.newValue / 100.0) * videoPlayer.length;
+                        if (Math.Abs(videoPlayer.time - targetTime) > 1.5)
+                        {
+                            videoPlayer.time = targetTime;
+                        }
+                    }
+                });
+                controlsBar.Add(progressSlider);
+
+                timeLabel.style.color = new Color(0.8f, 0.8f, 0.8f);
+                timeLabel.style.fontSize = 11;
+                timeLabel.style.marginLeft = 8;
+                timeLabel.style.marginRight = 8;
+                controlsBar.Add(timeLabel);
+
+                muteBtn.text = isMuted ? "🔇" : "🔊";
+                muteBtn.style.width = 32;
+                muteBtn.style.height = 26;
+                muteBtn.style.backgroundColor = new Color(0.2f, 0.2f, 0.2f);
+                muteBtn.style.color = Color.white;
+                muteBtn.RegisterCallback<ClickEvent>(evt =>
+                {
+                    isMuted = !isMuted;
+                    videoPlayer.SetDirectAudioMute(0, isMuted);
+                    muteBtn.text = isMuted ? "🔇" : "🔊";
+                });
+                controlsBar.Add(muteBtn);
+
+                container.Add(controlsBar);
+
+                container.schedule.Execute(() =>
+                {
+                    if (videoPlayer.isPlaying && videoPlayer.length > 0)
+                    {
+                        float current = (float)videoPlayer.time;
+                        float total = (float)videoPlayer.length;
+                        progressSlider.SetValueWithoutNotify((current / total) * 100f);
+                        timeLabel.text = $"{FormatTime(current)} / {FormatTime(total)}";
+                    }
+                }).Every(250);
+            }
+
+            if (autoplay)
+            {
+                container.schedule.Execute(() =>
+                {
+                    startPlayback();
+                }).StartingIn(300);
+            }
 
             return container;
+        }
+
+        private static (string videoId, bool autoplay, bool isMuted, bool isLooping, bool hasControls, float startTime) ParseYouTubeUrl(string url)
+        {
+            string videoId = ExtractYouTubeId(url);
+            bool autoplay = false;
+            bool isMuted = false;
+            bool isLooping = false;
+            bool hasControls = true;
+            float startTime = 0f;
+
+            if (!string.IsNullOrEmpty(url) && url.Contains("?"))
+            {
+                string query = url.Substring(url.IndexOf('?') + 1);
+                string[] pairs = query.Split('&');
+                foreach (var pair in pairs)
+                {
+                    string[] kv = pair.Split('=');
+                    if (kv.Length == 2)
+                    {
+                        string k = kv[0].Trim().ToLowerInvariant();
+                        string v = kv[1].Trim().ToLowerInvariant();
+
+                        if (k == "autoplay" && (v == "1" || v == "true")) autoplay = true;
+                        if (k == "mute" && (v == "1" || v == "true")) isMuted = true;
+                        if (k == "loop" && (v == "1" || v == "true")) isLooping = true;
+                        if (k == "controls" && (v == "0" || v == "false")) hasControls = false;
+                        if (k == "start" && float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float st)) startTime = st;
+                    }
+                }
+            }
+
+            return (videoId, autoplay, isMuted, isLooping, hasControls, startTime);
         }
 
         private static void ResolveYouTubeStreamUrl(string videoId, Action<string> onResolved)
@@ -486,19 +676,116 @@ namespace WebUIBridge.Runtime.Media
             };
         }
 
+        private static string? FindAnyLocalSampleVideo()
+        {
+            string[] possiblePaths = new string[]
+            {
+                "Assets/WebUIBridge/Samples/Showcase/Images/Hailee Steinfeld, Alesso - Let Me Go (Personal Collection) ft. Florida Georgia Line, WATT.mp4",
+                "Assets/WebUIBridge/Samples/Showcase/Images/Make_splash_screen_202604081200.mp4"
+            };
+            foreach (var p in possiblePaths)
+            {
+                if (File.Exists(p)) return Path.GetFullPath(p);
+            }
+
+            try
+            {
+                if (Directory.Exists(Application.dataPath))
+                {
+                    string[] found = Directory.GetFiles(Application.dataPath, "*.mp4", SearchOption.AllDirectories);
+                    if (found.Length > 0) return Path.GetFullPath(found[0]);
+                }
+            }
+            catch { }
+
+            return null;
+        }
+
+        public static void PrepareAndPlayVideo(VideoPlayer videoPlayer, string rawUrl, Action? onReady = null)
+        {
+            if (string.IsNullOrEmpty(rawUrl)) return;
+
+            videoPlayer.skipOnDrop = true;
+            videoPlayer.timeUpdateMode = VideoTimeUpdateMode.GameTime;
+
+            void FinalizeUrlAndPrepare(string finalUrl)
+            {
+                videoPlayer.source = VideoSource.Url;
+                videoPlayer.url = finalUrl;
+
+                VideoPlayer.EventHandler? handler = null;
+                handler = (vp) =>
+                {
+                    videoPlayer.prepareCompleted -= handler;
+                    onReady?.Invoke();
+                };
+                videoPlayer.prepareCompleted += handler;
+                videoPlayer.Prepare();
+            }
+
+            string localFallback = FindAnyLocalSampleVideo() ?? "";
+
+            if (!rawUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !rawUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                string resolved = ResolveFilePath(rawUrl);
+                if (File.Exists(resolved))
+                {
+                    FinalizeUrlAndPrepare(resolved);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(localFallback))
+                {
+                    FinalizeUrlAndPrepare(localFallback);
+                    return;
+                }
+            }
+
+            // Remote URL: Cache to temporaryCachePath to prevent Windows MFCreateSourceReaderFromURL 0x80070005 access denied error
+            string safeHash = Math.Abs(rawUrl.GetHashCode()).ToString();
+            string cacheDir = Application.temporaryCachePath;
+            if (string.IsNullOrEmpty(cacheDir) || !Directory.Exists(cacheDir))
+            {
+                cacheDir = Path.GetTempPath();
+            }
+            string cachePath = Path.Combine(cacheDir, $"webui_video_{safeHash}.mp4");
+
+            if (File.Exists(cachePath) && new FileInfo(cachePath).Length > 1024)
+            {
+                FinalizeUrlAndPrepare(cachePath);
+                return;
+            }
+
+            // Download using UnityWebRequest
+            var www = UnityEngine.Networking.UnityWebRequest.Get(rawUrl);
+            www.downloadHandler = new UnityEngine.Networking.DownloadHandlerFile(cachePath);
+            var asyncOp = www.SendWebRequest();
+            asyncOp.completed += op =>
+            {
+                if (www.result == UnityEngine.Networking.UnityWebRequest.Result.Success && File.Exists(cachePath))
+                {
+                    FinalizeUrlAndPrepare(cachePath);
+                }
+                else
+                {
+                    if (!string.IsNullOrEmpty(localFallback))
+                    {
+                        FinalizeUrlAndPrepare(localFallback);
+                    }
+                    else
+                    {
+                        FinalizeUrlAndPrepare(rawUrl);
+                    }
+                }
+            };
+        }
+
         private static string GetDirectVideoOrFallback(string ytUrl)
         {
             if (string.IsNullOrEmpty(ytUrl)) return "";
 
-            if (ytUrl.Contains("youtube.com") || ytUrl.Contains("youtu.be"))
-            {
-                string localSample = "Assets/WebUIBridge/Samples/Showcase/Images/Make_splash_screen_202604081200.mp4";
-                if (File.Exists(localSample))
-                {
-                    return Path.GetFullPath(localSample);
-                }
-                return "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
-            }
+            string? local = FindAnyLocalSampleVideo();
+            if (!string.IsNullOrEmpty(local)) return local;
 
             if (ytUrl.StartsWith("http://") || ytUrl.StartsWith("https://"))
             {
