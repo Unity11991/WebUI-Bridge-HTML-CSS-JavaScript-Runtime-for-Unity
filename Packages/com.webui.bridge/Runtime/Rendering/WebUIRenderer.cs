@@ -2032,6 +2032,12 @@ namespace WebUIBridge.Runtime.Rendering
             string t = tag.ToLowerInvariant();
             switch (t)
             {
+                case "h1":
+                case "h2":
+                case "h3":
+                case "h4":
+                case "h5":
+                case "h6":
                 case "b":
                 case "strong":
                     return $"<b>{content}</b>";

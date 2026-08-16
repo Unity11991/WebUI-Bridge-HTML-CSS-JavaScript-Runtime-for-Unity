@@ -2,38 +2,37 @@
 <html>
 <head>
 <style>
-a.one:link {color:red;}
-a.one:visited {color:blue;}
-a.one:hover {color:orange;}
+/* unvisited link */
+a:link {
+  color: red;
+}
 
-a.two:link {color:red;}
-a.two:visited {color:blue;}
-a.two:hover {font-size:150%;}
+/* visited link */
+a:visited {
+  color: green;
+}
 
-a.three:link {color:red;}
-a.three:visited {color:blue;}
-a.three:hover {background:lightgreen;}
+/* mouse over link */
+a:hover {
+  color: hotpink;
+}
 
-a.four:link {color:red;}
-a.four:visited {color:blue;}
-a.four:hover {font-family:monospace;}
-
-a.five:link {color:red;text-decoration:none;}
-a.five:visited {color:blue;text-decoration:none;}
-a.five:hover {text-decoration:underline;}
+/* selected link */
+a:active {
+  color: blue;
+}
 </style>
 </head>
 <body>
 
-<h2>Styling Links</h2>
+<h1>Style a link depending on state</h1>
 
-<p>Mouse over the links and watch them change layout:</p>
+<p><a href="default.asp" target="_blank">This is a link</a></p>
 
-<p><a class="one" href="default.asp" target="_blank">This link changes color</a></p>
-<p><a class="two" href="default.asp" target="_blank">This link changes font-size</a></p>
-<p><a class="three" href="default.asp" target="_blank">This link changes background-color</a></p>
-<p><a class="four" href="default.asp" target="_blank">This link changes font-family</a></p>
-<p><a class="five" href="default.asp" target="_blank">This link changes text-decoration</a></p>
+<p><b>Note:</b> :hover must come after :link and :visited in order to be effective.</p>
+<p><b>Note:</b> :active must come after :hover in order to be effective.</p>
 
 </body>
 </html>
+
+

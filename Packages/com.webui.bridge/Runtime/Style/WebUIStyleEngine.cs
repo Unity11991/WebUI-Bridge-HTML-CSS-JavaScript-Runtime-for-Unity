@@ -106,17 +106,67 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
 
-            // Default body text color to black if not specified
-            if (element.TagName.Equals("body", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(computed.GetPropertyValue("color")))
+            // User-agent default element styles
+            string tagLower = element.TagName.ToLowerInvariant();
+            switch (tagLower)
             {
-                computed.SetProperty("color", "black");
-            }
-
-            // User-agent default th styles: font-weight: bold, text-align: center
-            if (element.TagName.Equals("th", StringComparison.OrdinalIgnoreCase))
-            {
-                computed.SetProperty("font-weight", "bold");
-                computed.SetProperty("text-align", "center");
+                case "h1":
+                    computed.SetProperty("font-size", "2em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "18px");
+                    computed.SetProperty("margin-bottom", "18px");
+                    break;
+                case "h2":
+                    computed.SetProperty("font-size", "1.5em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "16px");
+                    computed.SetProperty("margin-bottom", "16px");
+                    break;
+                case "h3":
+                    computed.SetProperty("font-size", "1.17em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "14px");
+                    computed.SetProperty("margin-bottom", "14px");
+                    break;
+                case "h4":
+                    computed.SetProperty("font-size", "1em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "14px");
+                    computed.SetProperty("margin-bottom", "14px");
+                    break;
+                case "h5":
+                    computed.SetProperty("font-size", "0.83em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "12px");
+                    computed.SetProperty("margin-bottom", "12px");
+                    break;
+                case "h6":
+                    computed.SetProperty("font-size", "0.67em");
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("margin-top", "10px");
+                    computed.SetProperty("margin-bottom", "10px");
+                    break;
+                case "th":
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("text-align", "center");
+                    break;
+                case "b":
+                case "strong":
+                    computed.SetProperty("font-weight", "bold");
+                    break;
+                case "i":
+                case "em":
+                    computed.SetProperty("font-style", "italic");
+                    break;
+                case "u":
+                    computed.SetProperty("text-decoration", "underline");
+                    break;
+                case "body":
+                    if (string.IsNullOrEmpty(computed.GetPropertyValue("color")))
+                    {
+                        computed.SetProperty("color", "black");
+                    }
+                    break;
             }
 
             var matchingRules = new List<CSSRule>();
