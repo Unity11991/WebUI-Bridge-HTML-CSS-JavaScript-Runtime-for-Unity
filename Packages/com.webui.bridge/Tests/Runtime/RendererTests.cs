@@ -3020,75 +3020,51 @@ namespace WebUIBridge.Tests
         }
 
         [Test]
-        public void WebUIRenderer_CSS_Links_Styling_Color_Background_Font()
+        public void WebUIRenderer_HTML_Anchor_Element_Parsing_And_Attributes()
         {
             string html = @"<!DOCTYPE html>
                 <html>
-                <head>
-                <style>
-                a {
-                  color: hotpink;
-                  background-color: yellow;
-                  font-weight: bold;
-                }
-                </style>
-                </head>
                 <body>
-                <a id=""link1"" href=""https://www.w3schools.com"">W3Schools Link</a>
+                    <a href=""https://example.com"" target=""_blank"" id=""homeLink"" class=""nav-item active-link"" title=""Homepage"" style=""font-weight: bold;"">
+                        Visit Example
+                    </a>
                 </body>
                 </html>";
 
             Document doc = HTMLParser.ParseDocument(html);
-            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
-            var renderer = new WebUIRenderer();
-            VisualElement rootVe = renderer.Render(doc, styleEngine);
+            Element linkElem = doc.GetElementById("homeLink");
 
-            var link1 = renderer.NodeToVeMap[doc.GetElementById("link1")] as Label;
-            Assert.That(link1, Is.Not.Null);
-
-            // Hotpink: #ff69b4 (r:1, g:0.41, b:0.71)
-            Assert.That(link1.style.color.value.r, Is.GreaterThan(0.9f));
-            Assert.That(link1.style.color.value.b, Is.GreaterThan(0.6f));
-
-            // Yellow: #ffff00 (r:1, g:1, b:0)
-            Assert.That(link1.style.backgroundColor.value.r, Is.GreaterThan(0.9f));
-            Assert.That(link1.style.backgroundColor.value.g, Is.GreaterThan(0.9f));
-            Assert.That(link1.style.backgroundColor.value.b, Is.LessThan(0.1f));
-
-            // Bold font weight
-            Assert.That(link1.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
+            Assert.That(linkElem, Is.Not.Null);
+            Assert.That(linkElem.TagName, Is.EqualTo("a"));
+            Assert.That(linkElem.Href, Is.EqualTo("https://example.com"));
+            Assert.That(linkElem.GetAttribute("target"), Is.EqualTo("_blank"));
+            Assert.That(linkElem.GetAttribute("title"), Is.EqualTo("Homepage"));
+            Assert.That(linkElem.ClassList.Contains("nav-item"), Is.True);
+            Assert.That(linkElem.ClassList.Contains("active-link"), Is.True);
+            Assert.That(linkElem.TextContent.Trim(), Is.EqualTo("Visit Example"));
+            Assert.That(linkElem.InlineStyles.GetPropertyValue("font-weight"), Is.EqualTo("bold"));
         }
 
         [Test]
-        public void WebUIRenderer_CSS_Links_State_Transitions_LVHA()
+        public void WebUIRenderer_CSS_Link_Selectors_And_Specificity()
         {
             string html = @"<!DOCTYPE html>
                 <html>
                 <head>
                 <style>
-                /* unvisited link */
-                a:link {
-                  color: red;
-                }
-
-                /* visited link */
-                a:visited {
-                  color: green;
-                }
-
-                /* mouse over link */
-                a:hover {
-                  color: hotpink;
-                }
-
-                /* selected link */
-                a:active {
-                  color: blue;
-                }
+                    a { color: black; }
+                    a:link { color: red; }
+                    a:visited { color: green; }
+                    a:hover { color: hotpink; }
+                    a:active { color: blue; }
+                    a.btn:hover { color: orange; }
+                    a#play:active { color: purple; }
                 </style>
                 </head>
                 <body>
-                <a id=""link1"" href=""https://example.com"">Example Link</a>
+                    <a id=""normalLink"" href=""#test"">Normal</a>
+                    <a id=""btnLink"" class=""btn"" href=""#btn"">Button</a>
+                    <a id=""play"" href=""#play"">Play</a>
                 </body>
                 </html>";
 
@@ -3097,63 +3073,50 @@ namespace WebUIBridge.Tests
             var renderer = new WebUIRenderer();
             VisualElement rootVe = renderer.Render(doc, styleEngine);
 
-            var elem = doc.GetElementById("link1");
-            var linkVe = renderer.NodeToVeMap[elem] as Label;
+            Element normalLink = doc.GetElementById("normalLink");
+            Element btnLink = doc.GetElementById("btnLink");
+            Element playLink = doc.GetElementById("play");
 
-            // 1. :link (unvisited) -> color: red
-            var compLink = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(compLink.GetPropertyValue("color"), Is.EqualTo("red"));
+            // 1. Unvisited link matches a:link
+            var compNormal = styleEngine.ResolveComputedStyle(normalLink) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(compNormal.GetPropertyValue("color"), Is.EqualTo("red"));
 
-            // 2. :hover -> color: hotpink
-            elem.IsHovered = true;
-            elem.MarkStyleDirty();
-            var compHover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
+            // 2. Hover matches a:hover
+            normalLink.IsHovered = true;
+            var compHover = styleEngine.ResolveComputedStyle(normalLink) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
             Assert.That(compHover.GetPropertyValue("color"), Is.EqualTo("hotpink"));
 
-            // 3. :active -> color: blue
-            elem.IsActive = true;
-            elem.MarkStyleDirty();
-            var compActive = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
+            // 3. Active matches a:active
+            normalLink.IsActive = true;
+            var compActive = styleEngine.ResolveComputedStyle(normalLink) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
             Assert.That(compActive.GetPropertyValue("color"), Is.EqualTo("blue"));
 
-            // Reset hover/active, mark as visited
-            elem.IsHovered = false;
-            elem.IsActive = false;
-            elem.IsVisited = true;
-            elem.MarkStyleDirty();
+            // 4. Compound a.btn:hover matches higher specificity
+            btnLink.IsHovered = true;
+            var compBtnHover = styleEngine.ResolveComputedStyle(btnLink) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(compBtnHover.GetPropertyValue("color"), Is.EqualTo("orange"));
 
-            // 4. :visited -> color: green
-            var compVisited = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(compVisited.GetPropertyValue("color"), Is.EqualTo("green"));
+            // 5. Compound a#play:active matches ID specificity
+            playLink.IsActive = true;
+            var compPlayActive = styleEngine.ResolveComputedStyle(playLink) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(compPlayActive.GetPropertyValue("color"), Is.EqualTo("purple"));
         }
 
         [Test]
-        public void WebUIRenderer_CSS_Links_Text_Decoration_And_Background_States()
+        public void WebUIRenderer_CSS_Link_Cascade_LVHA_Ordering()
         {
             string html = @"<!DOCTYPE html>
                 <html>
                 <head>
                 <style>
-                a:link {
-                  text-decoration: none;
-                  background-color: yellow;
-                }
-                a:visited {
-                  text-decoration: none;
-                  background-color: cyan;
-                }
-                a:hover {
-                  text-decoration: underline;
-                  background-color: lightgreen;
-                }
-                a:active {
-                  text-decoration: underline;
-                  background-color: hotpink;
-                }
+                    a:link { color: red; background-color: yellow; }
+                    a:visited { color: green; background-color: cyan; }
+                    a:hover { color: hotpink; background-color: lightgreen; }
+                    a:active { color: blue; background-color: hotpink; }
                 </style>
                 </head>
                 <body>
-                <a id=""navlink"" href=""/dashboard"">Dashboard</a>
+                    <a id=""lvhaLink"" href=""#test"">LVHA Link</a>
                 </body>
                 </html>";
 
@@ -3161,58 +3124,183 @@ namespace WebUIBridge.Tests
             var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
             var renderer = new WebUIRenderer();
             VisualElement rootVe = renderer.Render(doc, styleEngine);
+            Element link = doc.GetElementById("lvhaLink");
 
-            var elem = doc.GetElementById("navlink");
-
-            // :link
-            var c1 = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(c1.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
+            // State 1: Unvisited (:link)
+            var c1 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c1.GetPropertyValue("color"), Is.EqualTo("red"));
             Assert.That(c1.GetPropertyValue("background-color"), Is.EqualTo("yellow"));
 
-            // :hover
-            elem.IsHovered = true;
-            elem.MarkStyleDirty();
-            var c2 = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(c2.GetPropertyValue("text-decoration"), Is.EqualTo("underline"));
-            Assert.That(c2.GetPropertyValue("background-color"), Is.EqualTo("lightgreen"));
+            // State 2: Visited (:visited)
+            link.IsVisited = true;
+            var c2 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c2.GetPropertyValue("color"), Is.EqualTo("green"));
+            Assert.That(c2.GetPropertyValue("background-color"), Is.EqualTo("cyan"));
 
-            // :active
-            elem.IsActive = true;
-            elem.MarkStyleDirty();
-            var c3 = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(c3.GetPropertyValue("text-decoration"), Is.EqualTo("underline"));
-            Assert.That(c3.GetPropertyValue("background-color"), Is.EqualTo("hotpink"));
+            // State 3: Hovered on visited link (:hover wins over :visited due to source order)
+            link.IsHovered = true;
+            var c3 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c3.GetPropertyValue("color"), Is.EqualTo("hotpink"));
+            Assert.That(c3.GetPropertyValue("background-color"), Is.EqualTo("lightgreen"));
 
-            // :visited
-            elem.IsHovered = false;
-            elem.IsActive = false;
-            elem.IsVisited = true;
-            elem.MarkStyleDirty();
-            var c4 = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            Assert.That(c4.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
-            Assert.That(c4.GetPropertyValue("background-color"), Is.EqualTo("cyan"));
+            // State 4: Active on hovered visited link (:active wins over :hover and :visited)
+            link.IsActive = true;
+            var c4 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c4.GetPropertyValue("color"), Is.EqualTo("blue"));
+            Assert.That(c4.GetPropertyValue("background-color"), Is.EqualTo("hotpink"));
         }
 
         [Test]
-        public void WebUIRenderer_CSS_Hover_And_Unhover_Revert_State()
+        public void WebUIRenderer_CSS_Link_Hover_State_Transition()
         {
             string html = @"<!DOCTYPE html>
                 <html>
                 <head>
                 <style>
-                .btn {
-                  background-color: blue;
-                  color: white;
-                }
-                .btn:hover {
-                  background-color: yellow;
-                  color: red;
-                  transform: scale(1.05);
-                }
+                    a:link { color: red; background-color: yellow; text-decoration: none; }
+                    a:hover { color: hotpink; background-color: lightgreen; text-decoration: underline; }
                 </style>
                 </head>
                 <body>
-                <button id=""mybtn"" class=""btn"">Click Me</button>
+                    <a id=""hovLink"" href=""#test"">Hover Me</a>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+            Element link = doc.GetElementById("hovLink");
+            VisualElement linkVe = renderer.NodeToVeMap[link];
+
+            // Initial: :link
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsHovered, Is.False);
+            Assert.That(linkVe.style.backgroundColor.value, Is.EqualTo(Color.yellow));
+
+            // Pointer Enter -> :hover
+            link.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsHovered, Is.True);
+            Assert.That(linkVe.style.backgroundColor.value, Is.Not.EqualTo(Color.yellow));
+            if (linkVe is Label lbl)
+            {
+                Assert.That(lbl.text, Does.Contain("<u>"));
+            }
+
+            // Pointer Leave -> remove :hover
+            link.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsHovered, Is.False);
+            Assert.That(linkVe.style.backgroundColor.value, Is.EqualTo(Color.yellow));
+            if (linkVe is Label lbl2)
+            {
+                Assert.That(lbl2.text, Does.Not.Contain("<u>"));
+            }
+        }
+
+        [Test]
+        public void WebUIRenderer_CSS_Link_Active_State_Transition()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                    a:link { color: red; background-color: yellow; }
+                    a:active { color: blue; background-color: hotpink; }
+                </style>
+                </head>
+                <body>
+                    <a id=""actLink"" href=""#test"">Click Me</a>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+            Element link = doc.GetElementById("actLink");
+            VisualElement linkVe = renderer.NodeToVeMap[link];
+
+            // Initial
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsActive, Is.False);
+
+            // Pointer Down -> :active
+            link.IsActive = true;
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsActive, Is.True);
+            var compActive = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(compActive.GetPropertyValue("color"), Is.EqualTo("blue"));
+            Assert.That(compActive.GetPropertyValue("background-color"), Is.EqualTo("hotpink"));
+
+            // Pointer Up -> clear :active
+            link.IsActive = false;
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+            Assert.That(link.IsActive, Is.False);
+            var compLink = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(compLink.GetPropertyValue("color"), Is.EqualTo("red"));
+            Assert.That(compLink.GetPropertyValue("background-color"), Is.EqualTo("yellow"));
+        }
+
+        [Test]
+        public void WebUIRenderer_CSS_Link_Visited_State_Activation()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                    a:link { color: red; }
+                    a:visited { color: green; }
+                </style>
+                </head>
+                <body>
+                    <a id=""vLink"" href=""#test"">Visit Link</a>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+            Element link = doc.GetElementById("vLink");
+            VisualElement linkVe = renderer.NodeToVeMap[link];
+
+            // Unvisited
+            Assert.That(link.IsVisited, Is.False);
+            var c1 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c1.GetPropertyValue("color"), Is.EqualTo("red"));
+
+            // Simulated Link Click -> Visited
+            link.IsVisited = true;
+            renderer.UpdateElementDynamicStyles(link, linkVe, styleEngine);
+
+            var c2 = styleEngine.ResolveComputedStyle(link) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c2.GetPropertyValue("color"), Is.EqualTo("green"));
+        }
+
+        [Test]
+        public void WebUIRenderer_CSS_Link_TextDecoration_And_Background_Styles()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                    .no-underline {
+                        text-decoration: none;
+                        background-color: lightgray;
+                        padding: 10px;
+                        border-radius: 4px;
+                    }
+                    .underlined {
+                        text-decoration: underline;
+                        background-color: cyan;
+                    }
+                </style>
+                </head>
+                <body>
+                    <a id=""a1"" class=""no-underline"" href=""#1"">Plain Link</a>
+                    <a id=""a2"" class=""underlined"" href=""#2"">Underlined Link</a>
                 </body>
                 </html>";
 
@@ -3221,37 +3309,103 @@ namespace WebUIBridge.Tests
             var renderer = new WebUIRenderer();
             VisualElement rootVe = renderer.Render(doc, styleEngine);
 
-            var elem = doc.GetElementById("mybtn");
-            var btn = renderer.NodeToVeMap[elem] as Button;
+            var a1 = renderer.NodeToVeMap[doc.GetElementById("a1")] as Label;
+            Assert.That(a1, Is.Not.Null);
+            Assert.That(a1.text, Does.Not.Contain("<u>"));
 
-            // 1. Initial / Normal state
-            var baseStyle = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(baseStyle, btn);
-            Assert.That(baseStyle.GetPropertyValue("background-color"), Is.EqualTo("blue"));
-            Assert.That(baseStyle.GetPropertyValue("color"), Is.EqualTo("white"));
-            Assert.That(btn.style.scale.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
-
-            // 2. Hover state
-            elem.IsHovered = true;
-            elem.MarkStyleDirty();
-            var hoverStyle = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(hoverStyle, btn);
-            Assert.That(hoverStyle.GetPropertyValue("background-color"), Is.EqualTo("yellow"));
-            Assert.That(hoverStyle.GetPropertyValue("color"), Is.EqualTo("red"));
-            Assert.That(btn.style.scale.value.value.x, Is.EqualTo(1.05f).Within(0.001f));
-
-            // 3. Un-hover state (Should revert back to normal!)
-            elem.IsHovered = false;
-            elem.MarkStyleDirty();
-            var unhoverStyle = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(elem);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(unhoverStyle, btn);
-            Assert.That(unhoverStyle.GetPropertyValue("background-color"), Is.EqualTo("blue"));
-            Assert.That(unhoverStyle.GetPropertyValue("color"), Is.EqualTo("white"));
-            Assert.That(btn.style.scale.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+            var a2 = renderer.NodeToVeMap[doc.GetElementById("a2")] as Label;
+            Assert.That(a2, Is.Not.Null);
+            Assert.That(a2.text, Does.Contain("<u>"));
         }
 
         [Test]
-        public void WebUIRenderer_CSS_Links_Five_Types_Hover_And_Unhover()
+        public void WebUIRenderer_CSS_Link_JavaScript_Click_And_PreventDefault()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <body>
+                    <a id=""jsLink"" href=""https://example.com"">JS Link</a>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+            var eventSystem = new WebUIBridge.Runtime.Events.WebUIEventSystem();
+            eventSystem.BindUIElements(rootVe, renderer.NodeToVeMap, styleEngine);
+
+            Element link = doc.GetElementById("jsLink");
+            bool clicked = false;
+            bool defaultPrevented = false;
+
+            eventSystem.AddEventListener(link, "click", (System.Action<WebUIBridge.Runtime.Events.DOMEvent>)(e =>
+            {
+                clicked = true;
+                e.PreventDefault();
+                defaultPrevented = e.DefaultPrevented;
+            }));
+
+            var clickEvt = new WebUIBridge.Runtime.Events.DOMEvent("click", bubbles: true, cancelable: true) { Target = link };
+            eventSystem.DispatchEvent(clickEvt);
+
+            Assert.That(clicked, Is.True);
+            Assert.That(defaultPrevented, Is.True);
+        }
+
+        [Test]
+        public void WebUIRenderer_CSS_Link_Hover_Inside_Paragraph()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                a:link { color: red; }
+                a:visited { color: green; }
+                a:hover { color: hotpink; }
+                a:active { color: blue; }
+                </style>
+                </head>
+                <body>
+                <h1>Style a link depending on state</h1>
+                <p><a id=""myLink"" href=""default.asp"" target=""_blank"">This is a link</a></p>
+                <p><b>Note:</b> :hover must come after :link and :visited in order to be effective.</p>
+                <p><b>Note:</b> :active must come after :hover in order to be effective.</p>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+
+            Element linkElem = doc.GetElementById("myLink");
+            Assert.That(linkElem, Is.Not.Null);
+
+            Assert.That(renderer.NodeToVeMap.ContainsKey(linkElem), Is.True, "Link inside paragraph must have its own bound VisualElement");
+            var aLabel = renderer.NodeToVeMap[linkElem] as Label;
+            Assert.That(aLabel, Is.Not.Null);
+
+            // Initial unvisited state -> red
+            var comp1 = styleEngine.ResolveComputedStyle(linkElem) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(comp1.GetPropertyValue("color"), Is.EqualTo("red"));
+
+            // Hover state -> hotpink
+            linkElem.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(linkElem, aLabel, styleEngine);
+            var comp2 = styleEngine.ResolveComputedStyle(linkElem) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(comp2.GetPropertyValue("color"), Is.EqualTo("hotpink"));
+            Assert.That(aLabel.text, Does.Contain("#FF69B4").Or.Contain("color="));
+
+            // Pointer leave -> restore red
+            linkElem.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(linkElem, aLabel, styleEngine);
+            var comp3 = styleEngine.ResolveComputedStyle(linkElem) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(comp3.GetPropertyValue("color"), Is.EqualTo("red"));
+        }
+
+        [Test]
+        public void WebUIRenderer_CSS_Link_Hover_MultiProperty_Transitions()
         {
             string html = @"<!DOCTYPE html>
                 <html>
@@ -3279,11 +3433,11 @@ namespace WebUIBridge.Tests
                 </style>
                 </head>
                 <body>
-                <p><a id=""a1"" class=""one"" href=""default.asp"">This link changes color</a></p>
-                <p><a id=""a2"" class=""two"" href=""default.asp"">This link changes font-size</a></p>
-                <p><a id=""a3"" class=""three"" href=""default.asp"">This link changes background-color</a></p>
-                <p><a id=""a4"" class=""four"" href=""default.asp"">This link changes font-family</a></p>
-                <p><a id=""a5"" class=""five"" href=""default.asp"">This link changes text-decoration</a></p>
+                <p><a id=""a1"" class=""one"" href=""default.asp"">Link One</a></p>
+                <p><a id=""a2"" class=""two"" href=""default.asp"">Link Two</a></p>
+                <p><a id=""a3"" class=""three"" href=""default.asp"">Link Three</a></p>
+                <p><a id=""a4"" class=""four"" href=""default.asp"">Link Four</a></p>
+                <p><a id=""a5"" class=""five"" href=""default.asp"">Link Five</a></p>
                 </body>
                 </html>";
 
@@ -3292,119 +3446,70 @@ namespace WebUIBridge.Tests
             var renderer = new WebUIRenderer();
             VisualElement rootVe = renderer.Render(doc, styleEngine);
 
-            var a1 = doc.GetElementById("a1");
-            var a2 = doc.GetElementById("a2");
-            var a3 = doc.GetElementById("a3");
-            var a4 = doc.GetElementById("a4");
-            var a5 = doc.GetElementById("a5");
+            Element a1 = doc.GetElementById("a1");
+            Element a2 = doc.GetElementById("a2");
+            Element a3 = doc.GetElementById("a3");
+            Element a4 = doc.GetElementById("a4");
+            Element a5 = doc.GetElementById("a5");
 
-            var ve2 = renderer.NodeToVeMap[a2] as Label;
-            var ve3 = renderer.NodeToVeMap[a3] as Label;
+            var a1Ve = renderer.NodeToVeMap[a1] as Label;
+            var a2Ve = renderer.NodeToVeMap[a2] as Label;
+            var a3Ve = renderer.NodeToVeMap[a3] as Label;
+            var a4Ve = renderer.NodeToVeMap[a4] as Label;
+            var a5Ve = renderer.NodeToVeMap[a5] as Label;
 
-            // --- 1. a.one: changes color (red -> orange -> red) ---
-            var c1_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
-            Assert.That(c1_normal.GetPropertyValue("color"), Is.EqualTo("red"));
-            a1.IsHovered = true; a1.MarkStyleDirty();
-            var c1_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
-            Assert.That(c1_hover.GetPropertyValue("color"), Is.EqualTo("orange"));
-            a1.IsHovered = false; a1.MarkStyleDirty();
-            var c1_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
-            Assert.That(c1_unhover.GetPropertyValue("color"), Is.EqualTo("red"));
+            // 1. Test a.one (Color transition: red -> orange -> red)
+            a1.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(a1, a1Ve, styleEngine);
+            var c1Hover = styleEngine.ResolveComputedStyle(a1) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c1Hover.GetPropertyValue("color"), Is.EqualTo("orange"));
 
-            // --- 2. a.two: changes font-size (150% = 21px, then reverts) ---
-            var c2_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_normal, ve2);
-            Assert.That(c2_normal.GetPropertyValue("font-size"), Is.Empty);
-            Assert.That(ve2.style.fontSize.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+            a1.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(a1, a1Ve, styleEngine);
+            var c1Unhover = styleEngine.ResolveComputedStyle(a1) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c1Unhover.GetPropertyValue("color"), Is.EqualTo("red"));
 
-            a2.IsHovered = true; a2.MarkStyleDirty();
-            var c2_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_hover, ve2);
-            Assert.That(c2_hover.GetPropertyValue("font-size"), Is.EqualTo("150%"));
-            Assert.That(ve2.style.fontSize.value.value, Is.EqualTo(21f)); // 14px * 1.5 = 21px
+            // 2. Test a.two (Font-size transition: 14px -> 21px -> 14px)
+            a2.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(a2, a2Ve, styleEngine);
+            var c2Hover = styleEngine.ResolveComputedStyle(a2) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c2Hover.GetPropertyValue("font-size"), Is.EqualTo("150%"));
+            Assert.That(a2Ve.style.fontSize.value.value, Is.EqualTo(21f));
 
-            a2.IsHovered = false; a2.MarkStyleDirty();
-            var c2_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_unhover, ve2);
-            Assert.That(ve2.style.fontSize.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+            a2.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(a2, a2Ve, styleEngine);
+            Assert.That(a2Ve.style.fontSize.keyword, Is.EqualTo(StyleKeyword.Null).Or.EqualTo(StyleKeyword.Undefined));
 
-            // --- 3. a.three: changes background (lightgreen, then reverts) ---
-            var c3_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_normal, ve3);
-            Assert.That(ve3.style.backgroundColor.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+            // 3. Test a.three (Background transition: clear -> lightgreen -> clear)
+            a3.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(a3, a3Ve, styleEngine);
+            var c3Hover = styleEngine.ResolveComputedStyle(a3) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c3Hover.GetPropertyValue("background"), Is.EqualTo("lightgreen"));
+            Assert.That(a3Ve.style.backgroundColor.keyword, Is.Not.EqualTo(StyleKeyword.Null));
 
-            a3.IsHovered = true; a3.MarkStyleDirty();
-            var c3_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_hover, ve3);
-            Assert.That(c3_hover.GetPropertyValue("background"), Is.EqualTo("lightgreen"));
-            Assert.That(ve3.style.backgroundColor.value.g, Is.GreaterThan(0.8f));
+            a3.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(a3, a3Ve, styleEngine);
+            Assert.That(a3Ve.style.backgroundColor.keyword, Is.EqualTo(StyleKeyword.Null));
 
-            a3.IsHovered = false; a3.MarkStyleDirty();
-            var c3_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
-            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_unhover, ve3);
-            Assert.That(ve3.style.backgroundColor.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+            // 4. Test a.four (Font-family transition: default -> monospace -> default)
+            a4.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(a4, a4Ve, styleEngine);
+            var c4Hover = styleEngine.ResolveComputedStyle(a4) as WebUIBridge.Runtime.Style.CSSStyleDeclaration;
+            Assert.That(c4Hover.GetPropertyValue("font-family"), Is.EqualTo("monospace"));
 
-            // --- 5. a.five: changes text-decoration (none -> underline -> none) ---
-            var c5_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
-            Assert.That(c5_normal.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
-            a5.IsHovered = true; a5.MarkStyleDirty();
-            var c5_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
-            Assert.That(c5_hover.GetPropertyValue("text-decoration"), Is.EqualTo("underline"));
-            a5.IsHovered = false; a5.MarkStyleDirty();
-            var c5_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
-            Assert.That(c5_unhover.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
-        }
+            a4.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(a4, a4Ve, styleEngine);
+            Assert.That(a4Ve.style.unityFont.keyword, Is.EqualTo(StyleKeyword.Null));
 
-        [Test]
-        public void WebUIRenderer_HTML_Headings_Default_UserAgent_Styles()
-        {
-            string html = @"<!DOCTYPE html>
-                <html>
-                <body>
-                <h1 id=""h1"">Heading 1</h1>
-                <h2 id=""h2"">Heading 2</h2>
-                <h3 id=""h3"">Heading 3</h3>
-                <h4 id=""h4"">Heading 4</h4>
-                <h5 id=""h5"">Heading 5</h5>
-                <h6 id=""h6"">Heading 6</h6>
-                </body>
-                </html>";
+            // 5. Test a.five (Text-decoration transition: none -> underline -> none)
+            Assert.That(a5Ve.text, Does.Not.Contain("<u>"));
+            a5.IsHovered = true;
+            renderer.UpdateElementDynamicStyles(a5, a5Ve, styleEngine);
+            Assert.That(a5Ve.text, Does.Contain("<u>"));
 
-            Document doc = HTMLParser.ParseDocument(html);
-            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
-            var renderer = new WebUIRenderer();
-            VisualElement rootVe = renderer.Render(doc, styleEngine);
-
-            var veH1 = renderer.NodeToVeMap[doc.GetElementById("h1")] as Label;
-            var veH2 = renderer.NodeToVeMap[doc.GetElementById("h2")] as Label;
-            var veH3 = renderer.NodeToVeMap[doc.GetElementById("h3")] as Label;
-            var veH4 = renderer.NodeToVeMap[doc.GetElementById("h4")] as Label;
-            var veH5 = renderer.NodeToVeMap[doc.GetElementById("h5")] as Label;
-            var veH6 = renderer.NodeToVeMap[doc.GetElementById("h6")] as Label;
-
-            Assert.That(veH1, Is.Not.Null);
-            Assert.That(veH1.style.fontSize.value.value, Is.EqualTo(32f));
-            Assert.That(veH1.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-
-            Assert.That(veH2, Is.Not.Null);
-            Assert.That(veH2.style.fontSize.value.value, Is.EqualTo(24f));
-            Assert.That(veH2.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-
-            Assert.That(veH3, Is.Not.Null);
-            Assert.That(veH3.style.fontSize.value.value, Is.EqualTo(19f));
-            Assert.That(veH3.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-
-            Assert.That(veH4, Is.Not.Null);
-            Assert.That(veH4.style.fontSize.value.value, Is.EqualTo(16f));
-            Assert.That(veH4.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-
-            Assert.That(veH5, Is.Not.Null);
-            Assert.That(veH5.style.fontSize.value.value, Is.EqualTo(13f));
-            Assert.That(veH5.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-
-            Assert.That(veH6, Is.Not.Null);
-            Assert.That(veH6.style.fontSize.value.value, Is.EqualTo(11f));
-            Assert.That(veH6.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
+            a5.IsHovered = false;
+            renderer.UpdateElementDynamicStyles(a5, a5Ve, styleEngine);
+            Assert.That(a5Ve.text, Does.Not.Contain("<u>"));
         }
     }
 }

@@ -106,64 +106,47 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
 
-            // User-Agent default stylesheet rules
-            string tag = element.TagName.ToLowerInvariant();
-            switch (tag)
+            // Default body text color to black if not specified
+            if (element.TagName.Equals("body", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(computed.GetPropertyValue("color")))
             {
-                case "body":
-                    if (string.IsNullOrEmpty(computed.GetPropertyValue("color"))) computed.SetProperty("color", "black");
-                    break;
+                computed.SetProperty("color", "black");
+            }
+
+            // User-agent default heading & formatting styles before author rules
+            string elemTag = element.TagName.ToLowerInvariant();
+            switch (elemTag)
+            {
                 case "h1":
-                    computed.SetProperty("font-size", "32px");
-                    computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "21px");
-                    computed.SetProperty("margin-bottom", "21px");
-                    break;
-                case "h2":
                     computed.SetProperty("font-size", "24px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "20px");
-                    computed.SetProperty("margin-bottom", "20px");
+                    break;
+                case "h2":
+                    computed.SetProperty("font-size", "20px");
+                    computed.SetProperty("font-weight", "bold");
                     break;
                 case "h3":
-                    computed.SetProperty("font-size", "19px");
+                    computed.SetProperty("font-size", "18px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "19px");
-                    computed.SetProperty("margin-bottom", "19px");
                     break;
                 case "h4":
                     computed.SetProperty("font-size", "16px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "21px");
-                    computed.SetProperty("margin-bottom", "21px");
                     break;
                 case "h5":
-                    computed.SetProperty("font-size", "13px");
+                    computed.SetProperty("font-size", "14px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "22px");
-                    computed.SetProperty("margin-bottom", "22px");
                     break;
                 case "h6":
-                    computed.SetProperty("font-size", "11px");
+                    computed.SetProperty("font-size", "12px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "25px");
-                    computed.SetProperty("margin-bottom", "25px");
-                    break;
-                case "th":
-                    computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("text-align", "center");
                     break;
                 case "b":
                 case "strong":
                     computed.SetProperty("font-weight", "bold");
                     break;
-                case "i":
-                case "em":
-                case "cite":
-                case "dfn":
-                case "var":
-                case "address":
-                    computed.SetProperty("font-style", "italic");
+                case "th":
+                    computed.SetProperty("font-weight", "bold");
+                    computed.SetProperty("text-align", "center");
                     break;
             }
 

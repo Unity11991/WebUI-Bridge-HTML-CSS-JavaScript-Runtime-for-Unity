@@ -132,23 +132,51 @@ namespace WebUIBridge.Runtime.DOM
                 return MatchesAttributeExpression(elem, attrExpr);
             }
 
-            // Pseudo-classes: :link, :visited, :hover, :active, :focus, :first-child, etc.
+            // Structural Pseudo-classes: :first-child, :last-child, :nth-child
             if (sel.Contains(":"))
             {
-                int firstColon = sel.IndexOf(':');
-                string baseSel = sel.Substring(0, firstColon).Trim();
-                string rest = sel.Substring(firstColon);
+                int colonIdx = sel.IndexOf(':');
+                string baseSel = sel.Substring(0, colonIdx).Trim();
+                string pseudo = sel.Substring(colonIdx).Trim().ToLowerInvariant();
 
                 if (!string.IsNullOrEmpty(baseSel) && !MatchesSimpleSelector(elem, baseSel)) return false;
 
-                var pseudoList = ParsePseudoClasses(rest);
-                foreach (var pseudo in pseudoList)
+                if (pseudo == ":first-child") return IsFirstElementChild(elem);
+                if (pseudo == ":last-child") return IsLastElementChild(elem);
+                if (pseudo == ":first-of-type") return IsFirstOfElementType(elem);
+                if (pseudo == ":last-of-type") return IsLastOfElementType(elem);
+                if (pseudo == ":only-child") return IsFirstElementChild(elem) && IsLastElementChild(elem);
+                if (pseudo == ":only-of-type") return IsFirstOfElementType(elem) && IsLastOfElementType(elem);
+                if (pseudo == ":disabled") return elem.HasAttribute("disabled");
+                if (pseudo == ":enabled") return !elem.HasAttribute("disabled");
+                if (pseudo.StartsWith(":nth-child("))
                 {
-                    if (!MatchesSinglePseudoClass(elem, pseudo))
-                    {
-                        return false;
-                    }
+                    string inner = pseudo.Substring(11, pseudo.Length - 12).Trim();
+                    return MatchesNthChild(elem, inner);
                 }
+                if (pseudo.StartsWith(":nth-of-type("))
+                {
+                    string inner = pseudo.Substring(13, pseudo.Length - 14).Trim();
+                    return MatchesNthOfType(elem, inner);
+                }
+
+                // Link state pseudo-classes
+                if (pseudo == ":link")
+                {
+                    bool isAnchor = string.Equals(elem.TagName, "a", StringComparison.OrdinalIgnoreCase) || string.Equals(elem.TagName, "area", StringComparison.OrdinalIgnoreCase);
+                    return isAnchor && elem.HasAttribute("href") && !elem.IsVisited;
+                }
+                if (pseudo == ":visited")
+                {
+                    bool isAnchor = string.Equals(elem.TagName, "a", StringComparison.OrdinalIgnoreCase) || string.Equals(elem.TagName, "area", StringComparison.OrdinalIgnoreCase);
+                    return isAnchor && elem.HasAttribute("href") && elem.IsVisited;
+                }
+
+                // Standard state pseudo classes like :hover, :active, :focus
+                if (pseudo == ":hover") return elem.IsHovered;
+                if (pseudo == ":active") return elem.IsActive;
+                if (pseudo == ":focus") return elem.IsFocused;
+
                 return true;
             }
 
@@ -355,87 +383,6 @@ namespace WebUIBridge.Runtime.DOM
             }
 
             return false;
-        }
-
-        private static List<string> ParsePseudoClasses(string rest)
-        {
-            var list = new List<string>();
-            if (string.IsNullOrEmpty(rest)) return list;
-
-            int i = 0;
-            while (i < rest.Length)
-            {
-                if (rest[i] == ':')
-                {
-                    int start = i;
-                    i++;
-                    if (i < rest.Length && rest[i] == ':') i++; // Support pseudo-elements like ::before
-                    int parenDepth = 0;
-                    while (i < rest.Length)
-                    {
-                        if (rest[i] == '(') parenDepth++;
-                        else if (rest[i] == ')') parenDepth--;
-                        else if (rest[i] == ':' && parenDepth == 0) break;
-                        i++;
-                    }
-                    list.Add(rest.Substring(start, i - start).Trim());
-                }
-                else
-                {
-                    i++;
-                }
-            }
-            return list;
-        }
-
-        private static bool MatchesSinglePseudoClass(Element elem, string pseudo)
-        {
-            if (string.IsNullOrEmpty(pseudo)) return true;
-            string p = pseudo.ToLowerInvariant();
-
-            // Link state pseudo classes
-            if (p == ":link")
-            {
-                return (elem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || elem.HasAttribute("href")) && !elem.IsVisited;
-            }
-            if (p == ":visited")
-            {
-                return (elem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || elem.HasAttribute("href")) && elem.IsVisited;
-            }
-            if (p == ":hover") return elem.IsHovered;
-            if (p == ":active") return elem.IsActive;
-            if (p == ":focus") return elem.IsFocused;
-
-            // Structural pseudo-classes
-            if (p == ":first-child") return IsFirstElementChild(elem);
-            if (p == ":last-child") return IsLastElementChild(elem);
-            if (p == ":first-of-type") return IsFirstOfElementType(elem);
-            if (p == ":last-of-type") return IsLastOfElementType(elem);
-            if (p == ":only-child") return IsFirstElementChild(elem) && IsLastElementChild(elem);
-            if (p == ":only-of-type") return IsFirstOfElementType(elem) && IsLastOfElementType(elem);
-            if (p == ":disabled") return elem.HasAttribute("disabled");
-            if (p == ":enabled") return !elem.HasAttribute("disabled");
-            if (p == ":checked") return elem.HasAttribute("checked");
-            if (p == ":root") return elem.TagName.Equals("html", StringComparison.OrdinalIgnoreCase);
-            if (p == ":empty") return elem.ChildNodes.Count == 0 || string.IsNullOrWhiteSpace(elem.TextContent);
-
-            if (p.StartsWith(":nth-child("))
-            {
-                string inner = pseudo.Substring(11, pseudo.Length - 12).Trim();
-                return MatchesNthChild(elem, inner);
-            }
-            if (p.StartsWith(":nth-of-type("))
-            {
-                string inner = pseudo.Substring(13, pseudo.Length - 14).Trim();
-                return MatchesNthOfType(elem, inner);
-            }
-            if (p.StartsWith(":not("))
-            {
-                string inner = pseudo.Substring(5, pseudo.Length - 6).Trim();
-                return !MatchesSelector(elem, inner);
-            }
-
-            return true;
         }
     }
 }

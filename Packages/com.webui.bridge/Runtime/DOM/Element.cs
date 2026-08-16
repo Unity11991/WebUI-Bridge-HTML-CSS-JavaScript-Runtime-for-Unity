@@ -20,6 +20,7 @@ namespace WebUIBridge.Runtime.DOM
         public bool IsActive { get; set; }
         public bool IsFocused { get; set; }
         public bool IsVisited { get; set; }
+        public string Href => GetAttribute("href");
         public string? Cursor { get; set; }
         public bool StyleDirty { get; internal set; } = true;
         public bool LayoutDirty { get; internal set; } = true;

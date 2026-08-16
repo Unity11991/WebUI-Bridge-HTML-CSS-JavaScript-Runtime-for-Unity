@@ -290,7 +290,17 @@ namespace WebUIBridge.Runtime.Rendering
                     var label = new Label(finalStr);
                     label.style.whiteSpace = WhiteSpace.Normal;
                     label.style.flexShrink = 1;
-                    label.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+                    Color defaultColor = new Color(0.12f, 0.12f, 0.12f, 1f);
+                    if (textNode.ParentNode is Element parentEl && styleEngine != null)
+                    {
+                        var parentComp = styleEngine.ResolveComputedStyle(parentEl) as CSSStyleDeclaration;
+                        string parentColStr = parentComp?.GetPropertyValue("color");
+                        if (!string.IsNullOrEmpty(parentColStr) && Layout.WebUILayoutEngine.ParseColor(parentColStr, out Color pCol))
+                        {
+                            defaultColor = pCol;
+                        }
+                    }
+                    label.style.color = defaultColor;
                     ve = label;
                 }
             }
@@ -308,23 +318,7 @@ namespace WebUIBridge.Runtime.Rendering
                 {
                     targetElem.IsHovered = true;
                     targetElem.MarkStyleDirty();
-                    if (styleEngine != null)
-                    {
-                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
-                        if (comp != null)
-                        {
-                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                        }
-                    }
-                    if (ve is Label lbl)
-                    {
-                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
-                    }
-                    string cursor = Events.WebUIEventSystem.GetElementCursor(targetElem, ve);
-                    if (!string.IsNullOrEmpty(cursor))
-                    {
-                        WebUICursorEngine.SetCursor(cursor);
-                    }
+                    UpdateElementDynamicStyles(targetElem, ve, styleEngine, assetLoader);
                 });
 
                 ve.RegisterCallback<PointerLeaveEvent>(e =>
@@ -332,75 +326,30 @@ namespace WebUIBridge.Runtime.Rendering
                     targetElem.IsHovered = false;
                     targetElem.IsActive = false;
                     targetElem.MarkStyleDirty();
-                    if (styleEngine != null)
-                    {
-                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
-                        if (comp != null)
-                        {
-                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                        }
-                    }
-                    if (ve is Label lbl)
-                    {
-                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
-                    }
-                    WebUICursorEngine.ResetCursor();
+                    UpdateElementDynamicStyles(targetElem, ve, styleEngine, assetLoader);
                 });
 
                 ve.RegisterCallback<PointerDownEvent>(e =>
                 {
                     targetElem.IsActive = true;
                     targetElem.MarkStyleDirty();
-                    if (styleEngine != null)
-                    {
-                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
-                        if (comp != null)
-                        {
-                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                        }
-                    }
-                    if (ve is Label lbl)
-                    {
-                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
-                    }
+                    UpdateElementDynamicStyles(targetElem, ve, styleEngine, assetLoader);
                 });
 
                 ve.RegisterCallback<PointerUpEvent>(e =>
                 {
                     targetElem.IsActive = false;
                     targetElem.MarkStyleDirty();
-                    if (styleEngine != null)
-                    {
-                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
-                        if (comp != null)
-                        {
-                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                        }
-                    }
-                    if (ve is Label lbl)
-                    {
-                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
-                    }
+                    UpdateElementDynamicStyles(targetElem, ve, styleEngine, assetLoader);
                 });
 
                 ve.RegisterCallback<ClickEvent>(e =>
                 {
-                    if (targetElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || targetElem.HasAttribute("href"))
+                    if (targetElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
                     {
                         targetElem.IsVisited = true;
                         targetElem.MarkStyleDirty();
-                        if (styleEngine != null)
-                        {
-                            var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
-                            if (comp != null)
-                            {
-                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                            }
-                        }
-                        if (ve is Label lbl)
-                        {
-                            lbl.text = GetFormattedTextContent(targetElem, styleEngine);
-                        }
+                        UpdateElementDynamicStyles(targetElem, ve, styleEngine, assetLoader);
                     }
                 });
             }
@@ -507,31 +456,61 @@ namespace WebUIBridge.Runtime.Rendering
                 case "h3":
                 case "h4":
                 case "h5":
-                case "h6":
-                    var heading = new Label(GetFormattedTextContent(elem, styleEngine));
-                    heading.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    heading.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
-                    if (tag == "h1") { heading.style.fontSize = 32; heading.style.marginTop = 21; heading.style.marginBottom = 21; }
-                    else if (tag == "h2") { heading.style.fontSize = 24; heading.style.marginTop = 20; heading.style.marginBottom = 20; }
-                    else if (tag == "h3") { heading.style.fontSize = 19; heading.style.marginTop = 19; heading.style.marginBottom = 19; }
-                    else if (tag == "h4") { heading.style.fontSize = 16; heading.style.marginTop = 21; heading.style.marginBottom = 21; }
-                    else if (tag == "h5") { heading.style.fontSize = 13; heading.style.marginTop = 22; heading.style.marginBottom = 22; }
-                    else { heading.style.fontSize = 11; heading.style.marginTop = 25; heading.style.marginBottom = 25; }
-                    ve = heading;
+                    if (elem.ChildNodes.Count == 0 || elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
+                    {
+                        var heading = new Label(GetFormattedTextContent(elem, styleEngine));
+                        heading.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        heading.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+                        if (tag == "h1") { heading.style.fontSize = 24; heading.style.marginTop = 18; heading.style.marginBottom = 18; }
+                        else if (tag == "h2") { heading.style.fontSize = 20; heading.style.marginTop = 16; heading.style.marginBottom = 16; }
+                        else if (tag == "h3") { heading.style.fontSize = 18; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
+                        else if (tag == "h4") { heading.style.fontSize = 16; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
+                        else if (tag == "h5") { heading.style.fontSize = 14; heading.style.marginTop = 12; heading.style.marginBottom = 12; }
+                        else { heading.style.fontSize = 12; heading.style.marginTop = 10; heading.style.marginBottom = 10; }
+                        ve = heading;
+                    }
+                    else
+                    {
+                        var headingBox = new VisualElement();
+                        headingBox.style.flexDirection = FlexDirection.Row;
+                        headingBox.style.flexWrap = Wrap.Wrap;
+                        headingBox.style.alignItems = Align.Center;
+                        if (tag == "h1") { headingBox.style.marginTop = 18; headingBox.style.marginBottom = 18; }
+                        else if (tag == "h2") { headingBox.style.marginTop = 16; headingBox.style.marginBottom = 16; }
+                        else if (tag == "h3") { headingBox.style.marginTop = 14; headingBox.style.marginBottom = 14; }
+                        else if (tag == "h4") { headingBox.style.marginTop = 14; headingBox.style.marginBottom = 14; }
+                        else if (tag == "h5") { headingBox.style.marginTop = 12; headingBox.style.marginBottom = 12; }
+                        else { headingBox.style.marginTop = 10; headingBox.style.marginBottom = 10; }
+                        ve = headingBox;
+                    }
                     break;
 
                 case "a":
-                    var aLabel = new Label(GetFormattedTextContent(elem, styleEngine));
-                    aLabel.style.fontSize = 14;
-                    string aHref = elem.GetAttribute("href") ?? "";
-                    if (!string.IsNullOrEmpty(aHref))
+                    if (elem.ChildNodes.Count > 0 && elem.ChildNodes.TrueForAll(c => c is TextNode || (c is Element childEl && IsTextFormattingTag(childEl.TagName))))
                     {
-                        aLabel.RegisterCallback<ClickEvent>(evt =>
+                        var aLabel = new Label(GetFormattedTextContent(elem, styleEngine));
+                        aLabel.style.whiteSpace = WhiteSpace.Normal;
+                        aLabel.style.alignSelf = Align.Auto;
+                        aLabel.style.flexShrink = 0;
+                        string aHref = elem.GetAttribute("href") ?? "";
+                        if (!string.IsNullOrEmpty(aHref))
                         {
-                            HandleLinkClick(aHref, elem.GetAttribute("target"));
-                        });
+                            aLabel.RegisterCallback<ClickEvent>(evt =>
+                            {
+                                HandleLinkClick(aHref, elem.GetAttribute("target"));
+                            });
+                        }
+                        ve = aLabel;
                     }
-                    ve = aLabel;
+                    else
+                    {
+                        var linkBox = new VisualElement();
+                        linkBox.style.flexDirection = FlexDirection.Row;
+                        linkBox.style.alignItems = Align.Center;
+                        linkBox.style.alignSelf = Align.Auto;
+                        linkBox.style.flexShrink = 0;
+                        ve = linkBox;
+                    }
                     break;
 
                 case "form":
@@ -1727,7 +1706,12 @@ namespace WebUIBridge.Runtime.Rendering
                    t == "acronym" || t == "big" || t == "dfn" || t == "time" || t == "tt";
         }
 
-        private string GetFormattedTextContent(Element elem, IWebUIStyleEngine? styleEngine = null)
+        public static string FormatElementText(Element elem, IWebUIStyleEngine? styleEngine = null)
+        {
+            return new WebUIRenderer().GetFormattedTextContent(elem, styleEngine);
+        }
+
+        public string GetFormattedTextContent(Element elem, IWebUIStyleEngine? styleEngine = null)
         {
             if (elem == null) return string.Empty;
             var engine = styleEngine;
@@ -1888,9 +1872,17 @@ namespace WebUIBridge.Runtime.Rendering
                 string fontSz = decl.GetPropertyValue("font-size");
                 if (!string.IsNullOrEmpty(fontSz))
                 {
-                    if (WebUILayoutEngine.TryParseFontSize(fontSz, out float parsedFontSz))
+                    if (fontSz.EndsWith("%"))
                     {
-                        formatted = $"<size={Mathf.RoundToInt(parsedFontSz)}>{formatted}</size>";
+                        if (float.TryParse(fontSz.Replace("%", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pct))
+                        {
+                            int sizePx = Mathf.RoundToInt(14f * (pct / 100f));
+                            formatted = $"<size={sizePx}>{formatted}</size>";
+                        }
+                    }
+                    else if (WebUILayoutEngine.TryParseLength(fontSz, out Length parsedFontSz))
+                    {
+                        formatted = $"<size={Mathf.RoundToInt(parsedFontSz.value)}>{formatted}</size>";
                     }
                 }
 
@@ -1944,18 +1936,7 @@ namespace WebUIBridge.Runtime.Rendering
 
             if (!textColor.HasValue && tag == "a")
             {
-                if (elem.IsActive)
-                {
-                    textColor = new Color(0.93f, 0.0f, 0.0f);
-                }
-                else if (elem.IsVisited)
-                {
-                    textColor = new Color(0.33f, 0.10f, 0.55f);
-                }
-                else
-                {
-                    textColor = new Color(0.23f, 0.51f, 0.96f);
-                }
+                textColor = new Color(0.23f, 0.51f, 0.96f);
             }
 
             if (isBold && !formatted.StartsWith("<b>") && !formatted.Contains("<b>"))
@@ -2069,6 +2050,103 @@ namespace WebUIBridge.Runtime.Rendering
                     return $"“{content}”";
                 default:
                     return content;
+            }
+        }
+
+        public void UpdateElementDynamicStyles(Element elem, VisualElement ve, IWebUIStyleEngine? styleEngine, IWebUIAssetLoader? assetLoader = null)
+        {
+            if (elem == null || ve == null) return;
+            if (styleEngine != null)
+            {
+                var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                if (comp != null)
+                {
+                    ResetDynamicStyles(ve, comp);
+                    Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                    elem.ComputedStyle = comp;
+                }
+            }
+
+            if (ve is Label label)
+            {
+                label.text = GetFormattedTextContent(elem, styleEngine);
+            }
+            else if (ve is Button btn)
+            {
+                btn.text = GetFormattedTextContent(elem, styleEngine);
+            }
+            else
+            {
+                foreach (var child in ve.Children())
+                {
+                    if (child is Label childLabel && _veToNodeMap.TryGetValue(child, out var childNode) && childNode is Element childEl)
+                    {
+                        childLabel.text = GetFormattedTextContent(childEl, styleEngine);
+                    }
+                }
+            }
+
+            string cursor = Events.WebUIEventSystem.GetElementCursor(elem, ve);
+            if (elem.IsHovered)
+            {
+                if (!string.IsNullOrEmpty(cursor))
+                {
+                    WebUICursorEngine.SetCursor(cursor);
+                }
+                else if (elem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                {
+                    WebUICursorEngine.SetCursor("pointer");
+                }
+            }
+            else if (!elem.IsHovered)
+            {
+                WebUICursorEngine.ResetCursor();
+            }
+        }
+
+        public static void ResetDynamicStyles(VisualElement ve, Style.CSSStyleDeclaration comp)
+        {
+            if (ve == null || comp == null) return;
+
+            if (!comp.ContainsKey("background") && !comp.ContainsKey("background-color"))
+            {
+                ve.style.backgroundColor = StyleKeyword.Null;
+            }
+
+            if (!comp.ContainsKey("background") && !comp.ContainsKey("background-image"))
+            {
+                ve.style.backgroundImage = StyleKeyword.Null;
+            }
+
+            if (!comp.ContainsKey("font-size") && !comp.ContainsKey("font"))
+            {
+                ve.style.fontSize = StyleKeyword.Null;
+                if (ve is Label l) l.style.fontSize = StyleKeyword.Null;
+            }
+
+            if (!comp.ContainsKey("font-family") && !comp.ContainsKey("font"))
+            {
+                ve.style.unityFont = StyleKeyword.Null;
+                ve.style.unityFontDefinition = StyleKeyword.Null;
+                foreach (var child in ve.Children())
+                {
+                    child.style.unityFont = StyleKeyword.Null;
+                    child.style.unityFontDefinition = StyleKeyword.Null;
+                }
+            }
+
+            if (!comp.ContainsKey("font-weight") && !comp.ContainsKey("font-style") && !comp.ContainsKey("font"))
+            {
+                ve.style.unityFontStyleAndWeight = StyleKeyword.Null;
+                foreach (var child in ve.Children())
+                {
+                    child.style.unityFontStyleAndWeight = StyleKeyword.Null;
+                }
+            }
+
+            if (!comp.ContainsKey("opacity"))
+            {
+                ve.style.opacity = StyleKeyword.Null;
             }
         }
 

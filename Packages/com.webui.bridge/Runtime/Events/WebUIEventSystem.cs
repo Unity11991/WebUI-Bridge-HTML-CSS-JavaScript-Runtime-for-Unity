@@ -153,34 +153,14 @@ namespace WebUIBridge.Runtime.Events
                     {
                         elem.IsHovered = true;
                         elem.MarkStyleDirty();
-                        if (styleEngine != null)
-                        {
-                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
-                            if (comp != null)
-                            {
-                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                            }
-                        }
-                        string cursor = GetElementCursor(elem, ve);
-                        if (!string.IsNullOrEmpty(cursor))
-                        {
-                            WebUIBridge.Runtime.Rendering.WebUICursorEngine.SetCursor(cursor);
-                        }
+                        UpdateElementVisualStyles(elem, ve, styleEngine, assetLoader);
                     });
                     ve.RegisterCallback<PointerLeaveEvent>(e =>
                     {
                         elem.IsHovered = false;
                         elem.IsActive = false;
                         elem.MarkStyleDirty();
-                        if (styleEngine != null)
-                        {
-                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
-                            if (comp != null)
-                            {
-                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                            }
-                        }
-                        WebUIBridge.Runtime.Rendering.WebUICursorEngine.ResetCursor();
+                        UpdateElementVisualStyles(elem, ve, styleEngine, assetLoader);
                         var evt = new DOMEvent("mouseleave", bubbles: false, cancelable: false) { Target = node };
                         DispatchEvent(evt);
                     });
@@ -198,63 +178,52 @@ namespace WebUIBridge.Runtime.Events
                     {
                         elem.IsActive = true;
                         elem.MarkStyleDirty();
-                        if (styleEngine != null)
-                        {
-                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
-                            if (comp != null)
-                            {
-                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                            }
-                        }
+                        UpdateElementVisualStyles(elem, ve, styleEngine, assetLoader);
                     });
                     ve.RegisterCallback<PointerUpEvent>(e =>
                     {
                         elem.IsActive = false;
                         elem.MarkStyleDirty();
-                        if (styleEngine != null)
-                        {
-                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
-                            if (comp != null)
-                            {
-                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                            }
-                        }
+                        UpdateElementVisualStyles(elem, ve, styleEngine, assetLoader);
                     });
                     ve.RegisterCallback<ClickEvent>(e =>
                     {
+                        Element? linkElem = null;
+                        Element? cur = elem;
+                        while (cur != null)
+                        {
+                            if (cur.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                            {
+                                linkElem = cur;
+                                break;
+                            }
+                            cur = cur.ParentElement;
+                        }
+
+                        if (linkElem != null)
+                        {
+                            linkElem.IsVisited = true;
+                            linkElem.MarkStyleDirty();
+                            UpdateElementVisualStyles(linkElem, ve, styleEngine, assetLoader);
+                        }
+
                         var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = node };
                         DispatchEvent(evt);
 
-                        Element? curElem = elem;
-                        while (curElem != null)
+                        if (!evt.DefaultPrevented && linkElem != null)
                         {
-                            if (curElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || curElem.HasAttribute("href"))
+                            string href = linkElem.GetAttribute("href");
+                            if (!string.IsNullOrEmpty(href))
                             {
-                                curElem.IsVisited = true;
-                                curElem.MarkStyleDirty();
-                                if (styleEngine != null)
+                                if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                                    href.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                                    href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    var comp = styleEngine.ResolveComputedStyle(curElem) as Style.CSSStyleDeclaration;
-                                    if (comp != null)
-                                    {
-                                        Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
-                                    }
+                                    UnityEngine.Debug.Log($"[WebUI Link Clicked] Opening external URL: {href}");
+                                    UnityEngine.Application.OpenURL(href);
                                 }
-
-                                string href = curElem.GetAttribute("href");
-                                if (!string.IsNullOrEmpty(href))
-                                {
-                                    if (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                                        href.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-                                        href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        UnityEngine.Debug.Log($"[WebUI Link Clicked] Opening external URL: {href}");
-                                        UnityEngine.Application.OpenURL(href);
-                                    }
-                                    break;
-                                }
+                                OnLinkClickedAction?.Invoke(linkElem, href);
                             }
-                            curElem = curElem.ParentElement;
                         }
                     });
                     ve.RegisterCallback<FocusEvent>(e => { elem.IsFocused = true; elem.MarkStyleDirty(); });
@@ -380,7 +349,45 @@ namespace WebUIBridge.Runtime.Events
             }
         }
 
+        public static event Action<Element, string>? OnLinkClickedAction;
         public static event Action<Element, string, string, string, Dictionary<string, string>>? OnFormSubmittedAction;
+
+        private static void UpdateElementVisualStyles(Element elem, VisualElement ve, Style.IWebUIStyleEngine? styleEngine, Assets.IWebUIAssetLoader? assetLoader)
+        {
+            if (elem == null || ve == null) return;
+            if (styleEngine != null)
+            {
+                var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                if (comp != null)
+                {
+                    WebUIBridge.Runtime.Rendering.WebUIRenderer.ResetDynamicStyles(ve, comp);
+                    Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                    elem.ComputedStyle = comp;
+                }
+            }
+
+            if (ve is Label label)
+            {
+                label.text = WebUIBridge.Runtime.Rendering.WebUIRenderer.FormatElementText(elem, styleEngine);
+            }
+
+            string cursor = GetElementCursor(elem, ve);
+            if (elem.IsHovered)
+            {
+                if (!string.IsNullOrEmpty(cursor))
+                {
+                    WebUIBridge.Runtime.Rendering.WebUICursorEngine.SetCursor(cursor);
+                }
+                else if (elem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                {
+                    WebUIBridge.Runtime.Rendering.WebUICursorEngine.SetCursor("pointer");
+                }
+            }
+            else
+            {
+                WebUIBridge.Runtime.Rendering.WebUICursorEngine.ResetCursor();
+            }
+        }
 
         private void SubmitFormAction(Element formElem, Element submitBtn)
         {
