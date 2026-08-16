@@ -1886,7 +1886,7 @@ namespace WebUIBridge.Runtime.Rendering
                 }
 
                 string fontSz = decl.GetPropertyValue("font-size");
-                if (!string.IsNullOrEmpty(fontSz))
+                if (!string.IsNullOrEmpty(fontSz) && tag == "span")
                 {
                     if (WebUILayoutEngine.TryParseFontSize(fontSz, out float parsedFontSz))
                     {
@@ -2032,12 +2032,6 @@ namespace WebUIBridge.Runtime.Rendering
             string t = tag.ToLowerInvariant();
             switch (t)
             {
-                case "h1":
-                case "h2":
-                case "h3":
-                case "h4":
-                case "h5":
-                case "h6":
                 case "b":
                 case "strong":
                     return $"<b>{content}</b>";
