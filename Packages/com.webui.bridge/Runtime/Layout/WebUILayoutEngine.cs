@@ -44,6 +44,22 @@ namespace WebUIBridge.Runtime.Layout
             {
                 ve.style.translate = StyleKeyword.Null;
             }
+            if (!cssStyle.ContainsKey("background") && !cssStyle.ContainsKey("background-color"))
+            {
+                ve.style.backgroundColor = StyleKeyword.Null;
+            }
+            if (!cssStyle.ContainsKey("font-size"))
+            {
+                ResetFontSizeOnVisualElementAndChildren(ve);
+            }
+            if (!cssStyle.ContainsKey("font-family"))
+            {
+                ResetFontOnVisualElementAndChildren(ve);
+            }
+            if (!cssStyle.ContainsKey("font-style") && !cssStyle.ContainsKey("font-weight"))
+            {
+                ve.style.unityFontStyleAndWeight = StyleKeyword.Null;
+            }
 
             foreach (var kvp in cssStyle.Properties)
             {
@@ -478,10 +494,10 @@ namespace WebUIBridge.Runtime.Layout
                     break;
 
                 case "font-size":
-                    if (TryParseLength(val, out Length fontSzLength))
+                    if (TryParseFontSize(val, out float fontSzPx))
                     {
-                        s.fontSize = fontSzLength;
-                        if (ve != null) SetFontSizeOnVisualElementAndChildren(ve, fontSzLength);
+                        s.fontSize = fontSzPx;
+                        if (ve != null) SetFontSizeOnVisualElementAndChildren(ve, fontSzPx);
                     }
                     break;
 
@@ -1125,6 +1141,80 @@ namespace WebUIBridge.Runtime.Layout
             }
         }
 
+        public static bool TryParseFontSize(string input, out float fontSizePx, float baseFontSize = 14f)
+        {
+            fontSizePx = baseFontSize;
+            if (string.IsNullOrWhiteSpace(input)) return false;
+
+            string clean = input.Trim().ToLowerInvariant();
+
+            if (clean.EndsWith("%"))
+            {
+                if (float.TryParse(clean.Replace("%", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float pct))
+                {
+                    fontSizePx = baseFontSize * (pct / 100f);
+                    return true;
+                }
+            }
+
+            if (clean.EndsWith("em"))
+            {
+                if (float.TryParse(clean.Replace("em", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float em))
+                {
+                    fontSizePx = baseFontSize * em;
+                    return true;
+                }
+            }
+
+            if (clean.EndsWith("rem"))
+            {
+                if (float.TryParse(clean.Replace("rem", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float rem))
+                {
+                    fontSizePx = 16f * rem;
+                    return true;
+                }
+            }
+
+            if (clean.EndsWith("px"))
+            {
+                if (float.TryParse(clean.Replace("px", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float px))
+                {
+                    fontSizePx = px;
+                    return true;
+                }
+            }
+
+            if (clean.EndsWith("pt"))
+            {
+                if (float.TryParse(clean.Replace("pt", "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float pt))
+                {
+                    fontSizePx = pt * 1.333333f;
+                    return true;
+                }
+            }
+
+            switch (clean)
+            {
+                case "xx-small": fontSizePx = 9f; return true;
+                case "x-small": fontSizePx = 10f; return true;
+                case "small": fontSizePx = 12f; return true;
+                case "medium": fontSizePx = 14f; return true;
+                case "large": fontSizePx = 18f; return true;
+                case "x-large": fontSizePx = 24f; return true;
+                case "xx-large": fontSizePx = 32f; return true;
+                case "smaller": fontSizePx = baseFontSize * 0.85f; return true;
+                case "larger": fontSizePx = baseFontSize * 1.2f; return true;
+            }
+
+            if (float.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out float rawVal))
+            {
+                fontSizePx = rawVal;
+                return true;
+            }
+
+            return false;
+        }
+
         public static bool TryParseLength(string input, out Length length)
         {
             length = default;
@@ -1754,7 +1844,7 @@ namespace WebUIBridge.Runtime.Layout
             ApplySingleProperty("font-family", fontFamily, ve, assetLoader);
         }
 
-        private static void SetFontSizeOnVisualElementAndChildren(VisualElement ve, Length fs)
+        private static void SetFontSizeOnVisualElementAndChildren(VisualElement ve, float fs)
         {
             if (ve == null) return;
             ve.style.fontSize = fs;
@@ -1762,6 +1852,33 @@ namespace WebUIBridge.Runtime.Layout
             foreach (var child in ve.Children())
             {
                 SetFontSizeOnVisualElementAndChildren(child, fs);
+            }
+        }
+
+        private static void ResetFontSizeOnVisualElementAndChildren(VisualElement ve)
+        {
+            if (ve == null) return;
+            ve.style.fontSize = StyleKeyword.Null;
+            if (ve is Label label) label.style.fontSize = StyleKeyword.Null;
+            foreach (var child in ve.Children())
+            {
+                ResetFontSizeOnVisualElementAndChildren(child);
+            }
+        }
+
+        private static void ResetFontOnVisualElementAndChildren(VisualElement ve)
+        {
+            if (ve == null) return;
+            ve.style.unityFont = StyleKeyword.Null;
+            ve.style.unityFontDefinition = StyleKeyword.Null;
+            if (ve is Label label)
+            {
+                label.style.unityFont = StyleKeyword.Null;
+                label.style.unityFontDefinition = StyleKeyword.Null;
+            }
+            foreach (var child in ve.Children())
+            {
+                ResetFontOnVisualElementAndChildren(child);
             }
         }
 

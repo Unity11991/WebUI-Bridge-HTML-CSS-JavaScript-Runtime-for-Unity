@@ -1888,17 +1888,9 @@ namespace WebUIBridge.Runtime.Rendering
                 string fontSz = decl.GetPropertyValue("font-size");
                 if (!string.IsNullOrEmpty(fontSz))
                 {
-                    if (fontSz.EndsWith("%"))
+                    if (WebUILayoutEngine.TryParseFontSize(fontSz, out float parsedFontSz))
                     {
-                        if (float.TryParse(fontSz.Replace("%", "").Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pct))
-                        {
-                            int sizePx = Mathf.RoundToInt(14f * (pct / 100f));
-                            formatted = $"<size={sizePx}>{formatted}</size>";
-                        }
-                    }
-                    else if (WebUILayoutEngine.TryParseLength(fontSz, out Length parsedFontSz))
-                    {
-                        formatted = $"<size={Mathf.RoundToInt(parsedFontSz.value)}>{formatted}</size>";
+                        formatted = $"<size={Mathf.RoundToInt(parsedFontSz)}>{formatted}</size>";
                     }
                 }
 

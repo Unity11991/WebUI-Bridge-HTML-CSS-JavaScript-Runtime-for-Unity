@@ -3249,5 +3249,110 @@ namespace WebUIBridge.Tests
             Assert.That(unhoverStyle.GetPropertyValue("color"), Is.EqualTo("white"));
             Assert.That(btn.style.scale.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
         }
+
+        [Test]
+        public void WebUIRenderer_CSS_Links_Five_Types_Hover_And_Unhover()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <head>
+                <style>
+                a.one:link {color:red;}
+                a.one:visited {color:blue;}
+                a.one:hover {color:orange;}
+
+                a.two:link {color:red;}
+                a.two:visited {color:blue;}
+                a.two:hover {font-size:150%;}
+
+                a.three:link {color:red;}
+                a.three:visited {color:blue;}
+                a.three:hover {background:lightgreen;}
+
+                a.four:link {color:red;}
+                a.four:visited {color:blue;}
+                a.four:hover {font-family:monospace;}
+
+                a.five:link {color:red;text-decoration:none;}
+                a.five:visited {color:blue;text-decoration:none;}
+                a.five:hover {text-decoration:underline;}
+                </style>
+                </head>
+                <body>
+                <p><a id=""a1"" class=""one"" href=""default.asp"">This link changes color</a></p>
+                <p><a id=""a2"" class=""two"" href=""default.asp"">This link changes font-size</a></p>
+                <p><a id=""a3"" class=""three"" href=""default.asp"">This link changes background-color</a></p>
+                <p><a id=""a4"" class=""four"" href=""default.asp"">This link changes font-family</a></p>
+                <p><a id=""a5"" class=""five"" href=""default.asp"">This link changes text-decoration</a></p>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+
+            var a1 = doc.GetElementById("a1");
+            var a2 = doc.GetElementById("a2");
+            var a3 = doc.GetElementById("a3");
+            var a4 = doc.GetElementById("a4");
+            var a5 = doc.GetElementById("a5");
+
+            var ve2 = renderer.NodeToVeMap[a2] as Label;
+            var ve3 = renderer.NodeToVeMap[a3] as Label;
+
+            // --- 1. a.one: changes color (red -> orange -> red) ---
+            var c1_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
+            Assert.That(c1_normal.GetPropertyValue("color"), Is.EqualTo("red"));
+            a1.IsHovered = true; a1.MarkStyleDirty();
+            var c1_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
+            Assert.That(c1_hover.GetPropertyValue("color"), Is.EqualTo("orange"));
+            a1.IsHovered = false; a1.MarkStyleDirty();
+            var c1_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a1);
+            Assert.That(c1_unhover.GetPropertyValue("color"), Is.EqualTo("red"));
+
+            // --- 2. a.two: changes font-size (150% = 21px, then reverts) ---
+            var c2_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_normal, ve2);
+            Assert.That(c2_normal.GetPropertyValue("font-size"), Is.Empty);
+            Assert.That(ve2.style.fontSize.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+
+            a2.IsHovered = true; a2.MarkStyleDirty();
+            var c2_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_hover, ve2);
+            Assert.That(c2_hover.GetPropertyValue("font-size"), Is.EqualTo("150%"));
+            Assert.That(ve2.style.fontSize.value.value, Is.EqualTo(21f)); // 14px * 1.5 = 21px
+
+            a2.IsHovered = false; a2.MarkStyleDirty();
+            var c2_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a2);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c2_unhover, ve2);
+            Assert.That(ve2.style.fontSize.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+
+            // --- 3. a.three: changes background (lightgreen, then reverts) ---
+            var c3_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_normal, ve3);
+            Assert.That(ve3.style.backgroundColor.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+
+            a3.IsHovered = true; a3.MarkStyleDirty();
+            var c3_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_hover, ve3);
+            Assert.That(c3_hover.GetPropertyValue("background"), Is.EqualTo("lightgreen"));
+            Assert.That(ve3.style.backgroundColor.value.g, Is.GreaterThan(0.8f));
+
+            a3.IsHovered = false; a3.MarkStyleDirty();
+            var c3_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a3);
+            WebUIBridge.Runtime.Layout.WebUILayoutEngine.ApplyStyleToVisualElement(c3_unhover, ve3);
+            Assert.That(ve3.style.backgroundColor.keyword, Is.EqualTo(UnityEngine.UIElements.StyleKeyword.Null));
+
+            // --- 5. a.five: changes text-decoration (none -> underline -> none) ---
+            var c5_normal = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
+            Assert.That(c5_normal.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
+            a5.IsHovered = true; a5.MarkStyleDirty();
+            var c5_hover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
+            Assert.That(c5_hover.GetPropertyValue("text-decoration"), Is.EqualTo("underline"));
+            a5.IsHovered = false; a5.MarkStyleDirty();
+            var c5_unhover = (WebUIBridge.Runtime.Style.CSSStyleDeclaration)styleEngine.ResolveComputedStyle(a5);
+            Assert.That(c5_unhover.GetPropertyValue("text-decoration"), Is.EqualTo("none"));
+        }
     }
 }
