@@ -511,12 +511,12 @@ namespace WebUIBridge.Runtime.Rendering
                     var heading = new Label(GetFormattedTextContent(elem, styleEngine));
                     heading.style.unityFontStyleAndWeight = FontStyle.Bold;
                     heading.style.color = new Color(0.12f, 0.12f, 0.12f, 1f);
-                    if (tag == "h1") { heading.style.fontSize = 24; heading.style.marginTop = 18; heading.style.marginBottom = 18; }
-                    else if (tag == "h2") { heading.style.fontSize = 20; heading.style.marginTop = 16; heading.style.marginBottom = 16; }
-                    else if (tag == "h3") { heading.style.fontSize = 18; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
-                    else if (tag == "h4") { heading.style.fontSize = 16; heading.style.marginTop = 14; heading.style.marginBottom = 14; }
-                    else if (tag == "h5") { heading.style.fontSize = 14; heading.style.marginTop = 12; heading.style.marginBottom = 12; }
-                    else { heading.style.fontSize = 12; heading.style.marginTop = 10; heading.style.marginBottom = 10; }
+                    if (tag == "h1") { heading.style.fontSize = 32; heading.style.marginTop = 21; heading.style.marginBottom = 21; }
+                    else if (tag == "h2") { heading.style.fontSize = 24; heading.style.marginTop = 20; heading.style.marginBottom = 20; }
+                    else if (tag == "h3") { heading.style.fontSize = 19; heading.style.marginTop = 19; heading.style.marginBottom = 19; }
+                    else if (tag == "h4") { heading.style.fontSize = 16; heading.style.marginTop = 21; heading.style.marginBottom = 21; }
+                    else if (tag == "h5") { heading.style.fontSize = 13; heading.style.marginTop = 22; heading.style.marginBottom = 22; }
+                    else { heading.style.fontSize = 11; heading.style.marginTop = 25; heading.style.marginBottom = 25; }
                     ve = heading;
                     break;
 
@@ -1886,7 +1886,7 @@ namespace WebUIBridge.Runtime.Rendering
                 }
 
                 string fontSz = decl.GetPropertyValue("font-size");
-                if (!string.IsNullOrEmpty(fontSz) && tag == "span")
+                if (!string.IsNullOrEmpty(fontSz))
                 {
                     if (WebUILayoutEngine.TryParseFontSize(fontSz, out float parsedFontSz))
                     {

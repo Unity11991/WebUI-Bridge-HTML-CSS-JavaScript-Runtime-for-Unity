@@ -106,45 +106,48 @@ namespace WebUIBridge.Runtime.Style
                 }
             }
 
-            // User-agent default element styles
-            string tagLower = element.TagName.ToLowerInvariant();
-            switch (tagLower)
+            // User-Agent default stylesheet rules
+            string tag = element.TagName.ToLowerInvariant();
+            switch (tag)
             {
+                case "body":
+                    if (string.IsNullOrEmpty(computed.GetPropertyValue("color"))) computed.SetProperty("color", "black");
+                    break;
                 case "h1":
-                    computed.SetProperty("font-size", "2em");
+                    computed.SetProperty("font-size", "32px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "18px");
-                    computed.SetProperty("margin-bottom", "18px");
+                    computed.SetProperty("margin-top", "21px");
+                    computed.SetProperty("margin-bottom", "21px");
                     break;
                 case "h2":
-                    computed.SetProperty("font-size", "1.5em");
+                    computed.SetProperty("font-size", "24px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "16px");
-                    computed.SetProperty("margin-bottom", "16px");
+                    computed.SetProperty("margin-top", "20px");
+                    computed.SetProperty("margin-bottom", "20px");
                     break;
                 case "h3":
-                    computed.SetProperty("font-size", "1.17em");
+                    computed.SetProperty("font-size", "19px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "14px");
-                    computed.SetProperty("margin-bottom", "14px");
+                    computed.SetProperty("margin-top", "19px");
+                    computed.SetProperty("margin-bottom", "19px");
                     break;
                 case "h4":
-                    computed.SetProperty("font-size", "1em");
+                    computed.SetProperty("font-size", "16px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "14px");
-                    computed.SetProperty("margin-bottom", "14px");
+                    computed.SetProperty("margin-top", "21px");
+                    computed.SetProperty("margin-bottom", "21px");
                     break;
                 case "h5":
-                    computed.SetProperty("font-size", "0.83em");
+                    computed.SetProperty("font-size", "13px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "12px");
-                    computed.SetProperty("margin-bottom", "12px");
+                    computed.SetProperty("margin-top", "22px");
+                    computed.SetProperty("margin-bottom", "22px");
                     break;
                 case "h6":
-                    computed.SetProperty("font-size", "0.67em");
+                    computed.SetProperty("font-size", "11px");
                     computed.SetProperty("font-weight", "bold");
-                    computed.SetProperty("margin-top", "10px");
-                    computed.SetProperty("margin-bottom", "10px");
+                    computed.SetProperty("margin-top", "25px");
+                    computed.SetProperty("margin-bottom", "25px");
                     break;
                 case "th":
                     computed.SetProperty("font-weight", "bold");
@@ -156,16 +159,11 @@ namespace WebUIBridge.Runtime.Style
                     break;
                 case "i":
                 case "em":
+                case "cite":
+                case "dfn":
+                case "var":
+                case "address":
                     computed.SetProperty("font-style", "italic");
-                    break;
-                case "u":
-                    computed.SetProperty("text-decoration", "underline");
-                    break;
-                case "body":
-                    if (string.IsNullOrEmpty(computed.GetPropertyValue("color")))
-                    {
-                        computed.SetProperty("color", "black");
-                    }
                     break;
             }
 

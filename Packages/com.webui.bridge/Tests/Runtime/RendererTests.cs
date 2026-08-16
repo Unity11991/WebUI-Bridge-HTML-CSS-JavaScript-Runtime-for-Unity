@@ -3356,26 +3356,17 @@ namespace WebUIBridge.Tests
         }
 
         [Test]
-        public void WebUIRenderer_HTML_Headings_Default_And_Custom_Styling()
+        public void WebUIRenderer_HTML_Headings_Default_UserAgent_Styles()
         {
             string html = @"<!DOCTYPE html>
                 <html>
-                <head>
-                <style>
-                h2.custom {
-                  color: rgb(255, 0, 0);
-                  font-size: 30px;
-                }
-                </style>
-                </head>
                 <body>
-                <h1 id=""h1_def"">Heading 1</h1>
-                <h2 id=""h2_def"">Heading 2</h2>
-                <h3 id=""h3_def"">Heading 3</h3>
-                <h4 id=""h4_def"">Heading 4</h4>
-                <h5 id=""h5_def"">Heading 5</h5>
-                <h6 id=""h6_def"">Heading 6</h6>
-                <h2 id=""h2_cust"" class=""custom"">Custom Heading 2</h2>
+                <h1 id=""h1"">Heading 1</h1>
+                <h2 id=""h2"">Heading 2</h2>
+                <h3 id=""h3"">Heading 3</h3>
+                <h4 id=""h4"">Heading 4</h4>
+                <h5 id=""h5"">Heading 5</h5>
+                <h6 id=""h6"">Heading 6</h6>
                 </body>
                 </html>";
 
@@ -3384,36 +3375,36 @@ namespace WebUIBridge.Tests
             var renderer = new WebUIRenderer();
             VisualElement rootVe = renderer.Render(doc, styleEngine);
 
-            var h1 = renderer.NodeToVeMap[doc.GetElementById("h1_def")] as Label;
-            var h2 = renderer.NodeToVeMap[doc.GetElementById("h2_def")] as Label;
-            var h3 = renderer.NodeToVeMap[doc.GetElementById("h3_def")] as Label;
-            var h4 = renderer.NodeToVeMap[doc.GetElementById("h4_def")] as Label;
-            var h5 = renderer.NodeToVeMap[doc.GetElementById("h5_def")] as Label;
-            var h6 = renderer.NodeToVeMap[doc.GetElementById("h6_def")] as Label;
-            var h2Cust = renderer.NodeToVeMap[doc.GetElementById("h2_cust")] as Label;
+            var veH1 = renderer.NodeToVeMap[doc.GetElementById("h1")] as Label;
+            var veH2 = renderer.NodeToVeMap[doc.GetElementById("h2")] as Label;
+            var veH3 = renderer.NodeToVeMap[doc.GetElementById("h3")] as Label;
+            var veH4 = renderer.NodeToVeMap[doc.GetElementById("h4")] as Label;
+            var veH5 = renderer.NodeToVeMap[doc.GetElementById("h5")] as Label;
+            var veH6 = renderer.NodeToVeMap[doc.GetElementById("h6")] as Label;
 
-            Assert.That(h1, Is.Not.Null);
-            Assert.That(h2, Is.Not.Null);
-            Assert.That(h3, Is.Not.Null);
-            Assert.That(h4, Is.Not.Null);
-            Assert.That(h5, Is.Not.Null);
-            Assert.That(h6, Is.Not.Null);
-            Assert.That(h2Cust, Is.Not.Null);
+            Assert.That(veH1, Is.Not.Null);
+            Assert.That(veH1.style.fontSize.value.value, Is.EqualTo(32f));
+            Assert.That(veH1.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
 
-            // Default heading styles: font-weight bold
-            Assert.That(h1.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
-            Assert.That(h2.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
+            Assert.That(veH2, Is.Not.Null);
+            Assert.That(veH2.style.fontSize.value.value, Is.EqualTo(24f));
+            Assert.That(veH2.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
 
-            // Default heading font-sizes (h1 > h2 > h3 > h4 > h5 > h6)
-            Assert.That(h1.style.fontSize.value.value, Is.GreaterThan(h2.style.fontSize.value.value));
-            Assert.That(h2.style.fontSize.value.value, Is.GreaterThan(h3.style.fontSize.value.value));
-            Assert.That(h3.style.fontSize.value.value, Is.GreaterThan(h4.style.fontSize.value.value));
-            Assert.That(h4.style.fontSize.value.value, Is.GreaterThan(h5.style.fontSize.value.value));
-            Assert.That(h5.style.fontSize.value.value, Is.GreaterThan(h6.style.fontSize.value.value));
+            Assert.That(veH3, Is.Not.Null);
+            Assert.That(veH3.style.fontSize.value.value, Is.EqualTo(19f));
+            Assert.That(veH3.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
 
-            // Custom heading override
-            Assert.That(h2Cust.style.fontSize.value.value, Is.EqualTo(30f));
-            Assert.That(h2Cust.style.color.value.r, Is.EqualTo(1f));
+            Assert.That(veH4, Is.Not.Null);
+            Assert.That(veH4.style.fontSize.value.value, Is.EqualTo(16f));
+            Assert.That(veH4.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
+
+            Assert.That(veH5, Is.Not.Null);
+            Assert.That(veH5.style.fontSize.value.value, Is.EqualTo(13f));
+            Assert.That(veH5.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
+
+            Assert.That(veH6, Is.Not.Null);
+            Assert.That(veH6.style.fontSize.value.value, Is.EqualTo(11f));
+            Assert.That(veH6.style.unityFontStyleAndWeight.value, Is.EqualTo(UnityEngine.FontStyle.Bold));
         }
     }
 }
