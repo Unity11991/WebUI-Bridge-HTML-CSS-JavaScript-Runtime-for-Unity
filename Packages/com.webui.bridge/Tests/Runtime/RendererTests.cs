@@ -3511,5 +3511,72 @@ namespace WebUIBridge.Tests
             renderer.UpdateElementDynamicStyles(a5, a5Ve, styleEngine);
             Assert.That(a5Ve.text, Does.Not.Contain("<u>"));
         }
+
+        [Test]
+        public void WebUIRenderer_CSS_Cursor_Property_All_Types()
+        {
+            string html = @"<!DOCTYPE html>
+                <html>
+                <body>
+                <h2>The cursor Property</h2>
+                <p>Mouse over the words to change the cursor.</p>
+                <span id=""c_auto"" style=""cursor:auto"">auto</span><br>
+                <span id=""c_crosshair"" style=""cursor:crosshair"">crosshair</span><br>
+                <span id=""c_default"" style=""cursor:default"">default</span><br>
+                <span id=""c_eresize"" style=""cursor:e-resize"">e-resize</span><br>
+                <span id=""c_help"" style=""cursor:help"">help</span><br>
+                <span id=""c_move"" style=""cursor:move"">move</span><br>
+                <span id=""c_nresize"" style=""cursor:n-resize"">n-resize</span><br>
+                <span id=""c_neresize"" style=""cursor:ne-resize"">ne-resize</span><br>
+                <span id=""c_nwresize"" style=""cursor:nw-resize"">nw-resize</span><br>
+                <span id=""c_pointer"" style=""cursor:pointer"">pointer</span><br>
+                <span id=""c_progress"" style=""cursor:progress"">progress</span><br>
+                <span id=""c_sresize"" style=""cursor:s-resize"">s-resize</span><br>
+                <span id=""c_seresize"" style=""cursor:se-resize"">se-resize</span><br>
+                <span id=""c_swresize"" style=""cursor:sw-resize"">sw-resize</span><br>
+                <span id=""c_text"" style=""cursor:text"">text</span><br>
+                <span id=""c_wresize"" style=""cursor:w-resize"">w-resize</span><br>
+                <span id=""c_wait"" style=""cursor:wait"">wait</span><br>
+                <span id=""c_grab"" style=""cursor:grab"">grab</span><br>
+                <span id=""c_grabbing"" style=""cursor:grabbing"">grabbing</span><br>
+                <span id=""c_zoomin"" style=""cursor:zoom-in"">zoom-in</span><br>
+                <span id=""c_zoomout"" style=""cursor:zoom-out"">zoom-out</span><br>
+                <span id=""c_notallowed"" style=""cursor:not-allowed"">not-allowed</span><br>
+                </body>
+                </html>";
+
+            Document doc = HTMLParser.ParseDocument(html);
+            var styleEngine = new WebUIBridge.Runtime.Style.WebUIStyleEngine();
+            var renderer = new WebUIRenderer();
+            VisualElement rootVe = renderer.Render(doc, styleEngine);
+
+            string[] cursorIds = new string[]
+            {
+                "c_crosshair", "c_eresize", "c_help", "c_move", "c_nresize",
+                "c_neresize", "c_nwresize", "c_pointer", "c_progress", "c_sresize",
+                "c_seresize", "c_swresize", "c_text", "c_wresize", "c_wait",
+                "c_grab", "c_grabbing", "c_zoomin", "c_zoomout", "c_notallowed"
+            };
+
+            foreach (var id in cursorIds)
+            {
+                Element el = doc.GetElementById(id);
+                Assert.That(el, Is.Not.Null, $"Element {id} should exist");
+                Assert.That(renderer.NodeToVeMap.ContainsKey(el), Is.True, $"Element {id} should have a bound VisualElement");
+                var ve = renderer.NodeToVeMap[el];
+
+                // Trigger hover
+                el.IsHovered = true;
+                renderer.UpdateElementDynamicStyles(el, ve, styleEngine);
+
+                string expectedCursor = el.InlineStyles.GetPropertyValue("cursor");
+                Assert.That(WebUIBridge.Runtime.Rendering.WebUICursorEngine.CurrentCursor, Is.EqualTo(expectedCursor), $"Cursor for {id} should be {expectedCursor}");
+
+                // Trigger leave -> reset
+                el.IsHovered = false;
+                renderer.UpdateElementDynamicStyles(el, ve, styleEngine);
+                Assert.That(WebUIBridge.Runtime.Rendering.WebUICursorEngine.CurrentCursor, Is.EqualTo("default"));
+            }
+        }
     }
 }
