@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UIElements;
 using WebUIBridge.Runtime.DOM;
@@ -29,6 +30,20 @@ namespace WebUIBridge.Runtime.Layout
         public static void ApplyStyleToVisualElement(CSSStyleDeclaration cssStyle, VisualElement ve, WebUIBridge.Runtime.Assets.IWebUIAssetLoader? assetLoader = null)
         {
             if (cssStyle == null || ve == null) return;
+
+            // Reset dynamic transform properties if not present in cssStyle
+            if (!cssStyle.ContainsKey("transform") && !cssStyle.ContainsKey("scale"))
+            {
+                ve.style.scale = StyleKeyword.Null;
+            }
+            if (!cssStyle.ContainsKey("transform") && !cssStyle.ContainsKey("rotate"))
+            {
+                ve.style.rotate = StyleKeyword.Null;
+            }
+            if (!cssStyle.ContainsKey("transform") && !cssStyle.ContainsKey("translate") && !cssStyle.ContainsKey("translatex") && !cssStyle.ContainsKey("translatey"))
+            {
+                ve.style.translate = StyleKeyword.Null;
+            }
 
             foreach (var kvp in cssStyle.Properties)
             {
@@ -1001,6 +1016,112 @@ namespace WebUIBridge.Runtime.Layout
                         s.scale = new Scale(new Vector3(sc, sc, 1f));
                     }
                     break;
+
+                case "transform":
+                    ParseAndApplyTransform(val, s);
+                    break;
+
+                case "translate":
+                case "translatex":
+                case "translatey":
+                    ParseAndApplyTransform($"translate({val})", s);
+                    break;
+            }
+        }
+
+        private static void ParseAndApplyTransform(string val, IStyle s)
+        {
+            if (string.IsNullOrWhiteSpace(val) || val == "none")
+            {
+                s.scale = StyleKeyword.Null;
+                s.rotate = StyleKeyword.Null;
+                s.translate = StyleKeyword.Null;
+                return;
+            }
+
+            // scale(1.05) or scale(1.1, 1.2)
+            var scaleMatch = Regex.Match(val, @"scale\(\s*([0-9\.\-]+)(?:\s*,\s*([0-9\.\-]+))?\s*\)", RegexOptions.IgnoreCase);
+            if (scaleMatch.Success)
+            {
+                float sx = 1f;
+                float sy = 1f;
+                if (float.TryParse(scaleMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out sx))
+                {
+                    sy = sx;
+                    if (scaleMatch.Groups[2].Success && float.TryParse(scaleMatch.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedSy))
+                    {
+                        sy = parsedSy;
+                    }
+                    s.scale = new Scale(new Vector3(sx, sy, 1f));
+                }
+            }
+
+            // scaleX(1.1)
+            var scaleXMatch = Regex.Match(val, @"scaleX\(\s*([0-9\.\-]+)\s*\)", RegexOptions.IgnoreCase);
+            if (scaleXMatch.Success)
+            {
+                if (float.TryParse(scaleXMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float sxOnly))
+                {
+                    s.scale = new Scale(new Vector3(sxOnly, 1f, 1f));
+                }
+            }
+
+            // scaleY(1.1)
+            var scaleYMatch = Regex.Match(val, @"scaleY\(\s*([0-9\.\-]+)\s*\)", RegexOptions.IgnoreCase);
+            if (scaleYMatch.Success)
+            {
+                if (float.TryParse(scaleYMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float syOnly))
+                {
+                    s.scale = new Scale(new Vector3(1f, syOnly, 1f));
+                }
+            }
+
+            // rotate(45deg) or rotate(1.5rad)
+            var rotMatch = Regex.Match(val, @"rotate\(\s*([0-9\.\-]+)(deg|rad|turn|grad)?\s*\)", RegexOptions.IgnoreCase);
+            if (rotMatch.Success)
+            {
+                if (float.TryParse(rotMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float rVal))
+                {
+                    string unit = rotMatch.Groups[2].Value.ToLowerInvariant();
+                    float deg = rVal;
+                    if (unit == "rad") deg = rVal * (180f / Mathf.PI);
+                    else if (unit == "turn") deg = rVal * 360f;
+                    else if (unit == "grad") deg = rVal * 0.9f;
+                    s.rotate = new Rotate(Angle.Degrees(deg));
+                }
+            }
+
+            // translate(10px, 20px) or translateX(10px) or translateY(20px)
+            var transMatch = Regex.Match(val, @"translate\(\s*([0-9\.\-]+)(?:px)?(?:\s*,\s*([0-9\.\-]+)(?:px)?)?\s*\)", RegexOptions.IgnoreCase);
+            if (transMatch.Success)
+            {
+                if (float.TryParse(transMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float tx))
+                {
+                    float ty = 0f;
+                    if (transMatch.Groups[2].Success && float.TryParse(transMatch.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedTy))
+                    {
+                        ty = parsedTy;
+                    }
+                    s.translate = new Translate(tx, ty, 0f);
+                }
+            }
+
+            var transXMatch = Regex.Match(val, @"translateX\(\s*([0-9\.\-]+)(?:px)?\s*\)", RegexOptions.IgnoreCase);
+            if (transXMatch.Success)
+            {
+                if (float.TryParse(transXMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float txOnly))
+                {
+                    s.translate = new Translate(txOnly, 0f, 0f);
+                }
+            }
+
+            var transYMatch = Regex.Match(val, @"translateY\(\s*([0-9\.\-]+)(?:px)?\s*\)", RegexOptions.IgnoreCase);
+            if (transYMatch.Success)
+            {
+                if (float.TryParse(transYMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out float tyOnly))
+                {
+                    s.translate = new Translate(0f, tyOnly, 0f);
+                }
             }
         }
 

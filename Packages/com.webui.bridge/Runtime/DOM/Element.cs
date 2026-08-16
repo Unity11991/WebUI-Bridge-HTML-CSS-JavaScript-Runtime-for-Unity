@@ -16,9 +16,10 @@ namespace WebUIBridge.Runtime.DOM
         public CSSStyleDeclaration InlineStyles { get; } = new CSSStyleDeclaration();
         public CSSStyleDeclaration ComputedStyle { get; set; } = new CSSStyleDeclaration();
 
-        public bool IsHovered { get; internal set; }
-        public bool IsActive { get; internal set; }
-        public bool IsFocused { get; internal set; }
+        public bool IsHovered { get; set; }
+        public bool IsActive { get; set; }
+        public bool IsFocused { get; set; }
+        public bool IsVisited { get; set; }
         public string? Cursor { get; set; }
         public bool StyleDirty { get; internal set; } = true;
         public bool LayoutDirty { get; internal set; } = true;

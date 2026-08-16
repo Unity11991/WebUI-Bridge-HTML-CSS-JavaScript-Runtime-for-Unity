@@ -194,8 +194,32 @@ namespace WebUIBridge.Runtime.Events
                         };
                         DispatchEvent(evt);
                     });
-                    ve.RegisterCallback<PointerDownEvent>(e => { elem.IsActive = true; elem.MarkStyleDirty(); });
-                    ve.RegisterCallback<PointerUpEvent>(e => { elem.IsActive = false; elem.MarkStyleDirty(); });
+                    ve.RegisterCallback<PointerDownEvent>(e =>
+                    {
+                        elem.IsActive = true;
+                        elem.MarkStyleDirty();
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                            if (comp != null)
+                            {
+                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                            }
+                        }
+                    });
+                    ve.RegisterCallback<PointerUpEvent>(e =>
+                    {
+                        elem.IsActive = false;
+                        elem.MarkStyleDirty();
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(elem) as Style.CSSStyleDeclaration;
+                            if (comp != null)
+                            {
+                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                            }
+                        }
+                    });
                     ve.RegisterCallback<ClickEvent>(e =>
                     {
                         var evt = new DOMEvent("click", bubbles: true, cancelable: true) { Target = node };
@@ -204,8 +228,19 @@ namespace WebUIBridge.Runtime.Events
                         Element? curElem = elem;
                         while (curElem != null)
                         {
-                            if (curElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase))
+                            if (curElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || curElem.HasAttribute("href"))
                             {
+                                curElem.IsVisited = true;
+                                curElem.MarkStyleDirty();
+                                if (styleEngine != null)
+                                {
+                                    var comp = styleEngine.ResolveComputedStyle(curElem) as Style.CSSStyleDeclaration;
+                                    if (comp != null)
+                                    {
+                                        Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                                    }
+                                }
+
                                 string href = curElem.GetAttribute("href");
                                 if (!string.IsNullOrEmpty(href))
                                 {

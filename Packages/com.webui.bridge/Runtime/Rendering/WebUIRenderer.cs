@@ -316,6 +316,10 @@ namespace WebUIBridge.Runtime.Rendering
                             Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
                         }
                     }
+                    if (ve is Label lbl)
+                    {
+                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
+                    }
                     string cursor = Events.WebUIEventSystem.GetElementCursor(targetElem, ve);
                     if (!string.IsNullOrEmpty(cursor))
                     {
@@ -336,7 +340,68 @@ namespace WebUIBridge.Runtime.Rendering
                             Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
                         }
                     }
+                    if (ve is Label lbl)
+                    {
+                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
+                    }
                     WebUICursorEngine.ResetCursor();
+                });
+
+                ve.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    targetElem.IsActive = true;
+                    targetElem.MarkStyleDirty();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
+                        if (comp != null)
+                        {
+                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                        }
+                    }
+                    if (ve is Label lbl)
+                    {
+                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
+                    }
+                });
+
+                ve.RegisterCallback<PointerUpEvent>(e =>
+                {
+                    targetElem.IsActive = false;
+                    targetElem.MarkStyleDirty();
+                    if (styleEngine != null)
+                    {
+                        var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
+                        if (comp != null)
+                        {
+                            Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                        }
+                    }
+                    if (ve is Label lbl)
+                    {
+                        lbl.text = GetFormattedTextContent(targetElem, styleEngine);
+                    }
+                });
+
+                ve.RegisterCallback<ClickEvent>(e =>
+                {
+                    if (targetElem.TagName.Equals("a", StringComparison.OrdinalIgnoreCase) || targetElem.HasAttribute("href"))
+                    {
+                        targetElem.IsVisited = true;
+                        targetElem.MarkStyleDirty();
+                        if (styleEngine != null)
+                        {
+                            var comp = styleEngine.ResolveComputedStyle(targetElem) as Style.CSSStyleDeclaration;
+                            if (comp != null)
+                            {
+                                Layout.WebUILayoutEngine.ApplyStyleToVisualElement(comp, ve, assetLoader);
+                            }
+                        }
+                        if (ve is Label lbl)
+                        {
+                            lbl.text = GetFormattedTextContent(targetElem, styleEngine);
+                        }
+                    }
                 });
             }
 
@@ -1887,7 +1952,18 @@ namespace WebUIBridge.Runtime.Rendering
 
             if (!textColor.HasValue && tag == "a")
             {
-                textColor = new Color(0.23f, 0.51f, 0.96f);
+                if (elem.IsActive)
+                {
+                    textColor = new Color(0.93f, 0.0f, 0.0f);
+                }
+                else if (elem.IsVisited)
+                {
+                    textColor = new Color(0.33f, 0.10f, 0.55f);
+                }
+                else
+                {
+                    textColor = new Color(0.23f, 0.51f, 0.96f);
+                }
             }
 
             if (isBold && !formatted.StartsWith("<b>") && !formatted.Contains("<b>"))
