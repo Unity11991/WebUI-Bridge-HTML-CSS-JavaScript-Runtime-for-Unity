@@ -50,11 +50,12 @@ namespace WebUIBridge.Runtime.Layout
             }
             if (!cssStyle.ContainsKey("font-size"))
             {
-                ResetFontSizeOnVisualElementAndChildren(ve);
+                ve.style.fontSize = StyleKeyword.Null;
             }
             if (!cssStyle.ContainsKey("font-family"))
             {
-                ResetFontOnVisualElementAndChildren(ve);
+                ve.style.unityFont = StyleKeyword.Null;
+                ve.style.unityFontDefinition = StyleKeyword.Null;
             }
             if (!cssStyle.ContainsKey("font-style") && !cssStyle.ContainsKey("font-weight"))
             {
@@ -466,7 +467,6 @@ namespace WebUIBridge.Runtime.Layout
                     else if (ParseColor(val, out Color textCol))
                     {
                         s.color = textCol;
-                        if (ve != null) SetColorOnVisualElementAndChildren(ve, textCol);
                     }
                     break;
 
@@ -483,13 +483,13 @@ namespace WebUIBridge.Runtime.Layout
                     {
                         if (loadedFont != null && ve != null)
                         {
-                            ApplyFontToElementAndChildren(ve, loadedFont);
+                            ve.style.unityFont = loadedFont;
                         }
                     });
 
                     if (fontAsset != null && ve != null)
                     {
-                        ApplyFontToElementAndChildren(ve, fontAsset);
+                        ve.style.unityFont = fontAsset;
                     }
                     break;
 
@@ -497,7 +497,6 @@ namespace WebUIBridge.Runtime.Layout
                     if (TryParseFontSize(val, out float fontSzPx))
                     {
                         s.fontSize = fontSzPx;
-                        if (ve != null) SetFontSizeOnVisualElementAndChildren(ve, fontSzPx);
                     }
                     break;
 
